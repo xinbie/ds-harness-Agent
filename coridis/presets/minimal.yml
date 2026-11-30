@@ -1,0 +1,5 @@
+# Minimal agent preset: no web tools and no search provider.
+id: minimal
+name: Minimal
+description: Filesystem read only; web_search and web_fetch are not mounted.
+plugins: []

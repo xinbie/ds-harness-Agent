@@ -29,15 +29,17 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
           '',
           'Options:',
           '  --profile <name>   Profile to launch (default: headless)',
+          '  --preset <name>    Agent preset (default: standard)',
           '  --patch <file>     Extra patch file; repeatable',
           '  --json             Emit newline-delimited session events',
           '  -h, --help         Show this help',
           '  -v, --version      Show the version',
           '',
           'Environment:',
-          '  DEEPSEEK_API_KEY   DeepSeek model API key (required)',
-          '  TAVILY_API_KEY     Tavily search API key (required for web_search)',
+          '  DEEPSEEK_API_KEY   DeepSeek API key (model + default search)',
+          '  TAVILY_API_KEY     Tavily key when standard selects tavily or --preset tavily',
           '  CORIDIS_PROFILE_DIR  Override the profile directory',
+          '  CORIDIS_PRESET_DIR   Override the preset directory',
           '',
         ].join('\n'))
         return
@@ -47,6 +49,7 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
       case 'run':
         await runProfile({
           profile: invocation.profile,
+          preset: invocation.preset,
           task: invocation.task,
           patches: invocation.patches,
           json: invocation.json,

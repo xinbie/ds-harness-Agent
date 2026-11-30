@@ -6,10 +6,11 @@ coridis CLI: profile launch and one-shot task invocation.
 
 ## Role
 
-The `coridis` executable. `parseArgs` handles the task, `--profile`, repeatable `--patch`,
-`--json`, help, and version. `runProfile` boots the chosen profile with an in-memory startup
-patch, waits for `ctx.headlessRun.done`, reports errors with stable exit codes, and treats a
-closed stdout (EPIPE) as a clean end of output.
+The `coridis` executable. `parseArgs` handles the task, `--profile`, `--preset`, repeatable
+`--patch`, `--json`, help, and version. `runProfile` loads the selected preset, boots the chosen
+profile with that preset layer and an in-memory startup patch, waits for `ctx.headlessRun.done`,
+reports errors with stable exit codes, and treats a closed stdout (EPIPE) as a clean end of
+output.
 
 ## See also
 

@@ -68,8 +68,10 @@ export function apply(ctx: Context, config: Config = {}): void {
 
 ## 4. Register it
 
-Add the tool package (if new) to `tsconfig.host.json`, the base `paths` map, the dependent's
-`tsconfig.json`, and the relevant bundle patch. Add a `Config` row with defaults.
+Add the tool package (if new) to `tsconfig.host.json`, the base `paths` map, and the dependent's
+`tsconfig.json`. Always-on tools can go in the relevant bundle patch. Optional per-agent tools
+belong in one or more presets (`presets/<id>.yml`) under `plugins`, with a `Config` row and
+defaults; the selected preset then decides whether the tool is mounted.
 
 ## 5. Test it
 

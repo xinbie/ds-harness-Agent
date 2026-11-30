@@ -120,6 +120,24 @@ describe('bootProfile', () => {
     expect(service(booted.ctx)).toEqual({ text: 'inline' })
   })
 
+  it('applies preset layers between bundles and user patch files', async () => {
+    const f = fixture()
+    const patchFile = join(root, 'extra.yml')
+    await writeFile(patchFile, [
+      '- id: fixture',
+      '  config:',
+      '    text: patched',
+      '',
+    ].join('\n'))
+
+    const booted = await bootProfile(f.options({
+      presetLayers: [{ updates: [{ id: 'fixture', config: { text: 'preset' } }] }],
+      patches: [patchFile],
+    }))
+    expect(service(booted.ctx)).toEqual({ text: 'patched' })
+    await booted.dispose()
+  })
+
   it('honors a disabled row without mounting it', async () => {
     const f = fixture()
     const booted = await bootProfile(f.options({

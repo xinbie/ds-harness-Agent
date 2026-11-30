@@ -7,25 +7,30 @@ Its package tiering, capability seams, profile/bundle layering, and event vocabu
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ("everything is a plugin").
 
 > **Status: minimal working agent.** The implementation pass is complete: profiles compose and
-> boot, the agent loop drives turns and tool calls, and the shipped `headless` profile runs
-> `coridis "<task>"` end to end against DeepSeek, Tavily, and the local filesystem.
+> boot, an agent preset decides which optional tools are mounted, the agent loop drives turns
+> and tool calls, and the shipped `headless` profile runs `coridis "<task>"` end to end against
+> DeepSeek, DeepSeek Search, and the local filesystem. The `tui` profile adds an interactive
+> terminal front end (`coridis-tui`).
 
 ## Scope
 
 coridis is the smallest useful agent built on the seams in this repository:
 
 - one model provider: DeepSeek (OpenAI-compatible chat completions)
-- three model-facing tools: `web_search`, `web_fetch`, `read`
-- one profile: `headless`, a one-shot CLI
-- one command: `coridis "<task>"`
+- three model-facing tools in the `standard` preset: `web_search`, `web_fetch`, `read`
+- two profiles: `headless` (one-shot CLI) and `tui` (interactive terminal)
+- three presets: `standard` (selectable DeepSeek/Tavily search, DeepSeek/http fetch),
+  `minimal` (no web tools), `tavily` (Tavily-only)
+- two commands: `coridis "<task>"` and `coridis-tui`
 
 ## Architecture
 
 A running coridis is a Cordis plugin tree, not a privileged core. Plugins contribute services
 (`ctx.llm`, `ctx.tools`, `ctx.fs`, `ctx.web`, `ctx.agents`, ...), typed events, and reversible
 effects to a shared context. A **profile** is an ordered list of **bundles**; a bundle is a
-`cordis.patch.yml` layer that inserts plugin rows. Every row stays replaceable by a later layer or
-by the user's own patch.
+`cordis.patch.yml` layer that inserts plugin rows. A **preset** is a `presets/<id>.yml` list of
+optional plugin rows applied after the bundles and before user patch files. Every row stays
+replaceable by a later layer or by the user's own patch.
 
 Model-facing capabilities are **seams**: a Service Definition owns the interface and `ctx.<key>`,
 one or more Service Providers implement it, and consumers (usually tools) use it. Swapping a
@@ -33,16 +38,28 @@ provider changes the whole product without touching the agent loop.
 
 ```text
 apps/cli ──> app-boot ──> profile: base ──> headless
-                              │
-                              ├─ session      (ctx.sessions)
-                              ├─ llm          (ctx.llm) ── llm-deepseek
-                              ├─ system-prompt(ctx.systemPrompt)
-                              ├─ tools        (ctx.tools)
-                              │    ├─ tool-fs  ── fs   (ctx.fs) ── fs-local
-                              │    └─ tool-web ── web  (ctx.web) ── web-search-tavily
-                              │                                   └─ web-fetch-http
-                              ├─ agent        (ctx.agents)
-                              └─ agent-loop   (driver)
+                    │         │
+                    │         ├─ session      (ctx.sessions)
+                    │         ├─ llm          (ctx.llm) ── llm-deepseek
+                    │         ├─ system-prompt(ctx.systemPrompt)
+                    │         ├─ tools        (ctx.tools)
+                    │         │    └─ tool-fs ── fs (ctx.fs) ── fs-local
+                    │         ├─ web          (ctx.web) ── web-fetch-http
+                    │         ├─ agent        (ctx.agents)
+                    │         └─ agent-loop   (driver)
+                    │
+                    └─ preset: standard
+                         ├─ web-search-deepseek ── web
+                         ├─ web-search-tavily  ── web
+                         ├─ web-search-serper  ── web
+                         ├─ web-search-multi   ── web (fans out to the three above)
+                         ├─ web-fetch-deepseek ── web
+                         ├─ web-fetch-tavily  ── web
+                         ├─ tool-web           ── web / tools
+                         ├─ update web.searchProvider = multi | deepseek | tavily | serper
+                         └─ update web.fetchProvider  = deepseek | http | tavily
+
+apps/tui ──> app-boot ──> profile: base ──> tui (ctx.tuiRun) ──> terminal loop
 ```
 
 Read [docs/architecture.md](docs/architecture.md) before changing packages.
@@ -52,6 +69,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing packages.
 ```text
 coridis/
 ├── apps/cli/                     # @coridis/cli — the `coridis` bin
+├── apps/tui/                     # @coridis/tui-app — the `coridis-tui` bin
 ├── packages/
 │   ├── core/                     # loop, session, prompt, tools, agent, scope
 │   │   ├── scope/                # @coridis/scope
@@ -64,9 +82,12 @@ coridis/
 │   ├── fs/                       # @coridis/fs, @coridis/fs-local, @coridis/tool-fs
 │   ├── web/                      # @coridis/web, providers, @coridis/tool-web
 │   ├── boot/app-boot/            # @coridis/app-boot
-│   └── bundle/                   # @coridis/base, @coridis/headless
+│   ├── tui/                      # @coridis/tui-theme, -render, -components
+│   └── bundle/                   # @coridis/base, @coridis/headless, @coridis/tui
 ├── profiles/headless/profile.yml # ordered bundle list for the shipped profile
-├── docs/                         # architecture, seams, lifecycle, cookbook
+├── profiles/tui/profile.yml      # interactive terminal profile
+├── presets/                      # per-agent optional tool compositions
+├── docs/                         # architecture, seams, lifecycle, cookbook, tui-style
 ├── tsconfig.base.json            # compiler options + workspace paths
 ├── tsconfig.host.json            # one aggregate program with project references
 ├── tsdown.config.ts              # workspace bundle build
@@ -89,13 +110,23 @@ coridis/
 | `@coridis/fs-local` | Service Provider | registers on `ctx.fs` |
 | `@coridis/tool-fs` | Consumer | registers `read` on `ctx.tools` |
 | `@coridis/web` | Service Definition | `ctx.web` |
+| `@coridis/web-search-deepseek` | Service Provider | registers on `ctx.web` (default, via preset) |
 | `@coridis/web-search-tavily` | Service Provider | registers on `ctx.web` |
-| `@coridis/web-fetch-http` | Service Provider | registers on `ctx.web` |
+| `@coridis/web-search-serper` | Service Provider | registers on `ctx.web` |
+| `@coridis/web-search-multi` | Service Provider (fan-out) | merges several backends via `ctx.web.searchWith` |
+| `@coridis/web-fetch-http` | Service Provider | registers on `ctx.web` (always mounted) |
+| `@coridis/web-fetch-deepseek` | Service Provider | registers on `ctx.web` (default, via preset) |
+| `@coridis/web-fetch-tavily` | Service Provider | registers on `ctx.web` |
 | `@coridis/tool-web` | Consumer | registers `web_search`, `web_fetch` |
-| `@coridis/app-boot` | boot | profile/bundle composition |
+| `@coridis/app-boot` | boot | profile/bundle/preset composition |
 | `@coridis/base` | bundle | first patch layer |
 | `@coridis/headless` | bundle + runner | one-shot task mode |
 | `@coridis/cli` | app | `coridis` executable |
+| `@coridis/tui-theme` | library | color tokens, ANSI encoding |
+| `@coridis/tui-render` | library | cell buffer, layout, input, frame diff |
+| `@coridis/tui-components` | library | banner, prompt, transcript, footer |
+| `@coridis/tui` | bundle + runner | interactive mode, `ctx.tuiRun` |
+| `@coridis/tui-app` | app | `coridis-tui` executable |
 
 ## Design rules
 
@@ -119,8 +150,8 @@ npm run typecheck
 npm test
 npm run build
 
-export DEEPSEEK_API_KEY=...
-export TAVILY_API_KEY=...        # only needed for web_search
+export DEEPSEEK_API_KEY=...      # model + default DeepSeek Search
+export TAVILY_API_KEY=...        # needed when standard selects tavily or --preset tavily
 npm run coridis -- "Find the Cordis plugin docs and summarize the lifecycle"
 ```
 
@@ -134,21 +165,29 @@ Useful invocations:
 ```sh
 npm run coridis -- --help                              # usage and environment variables
 npm run coridis -- --json "..."                        # newline-delimited Session events
-npm run coridis -- --patch ./local.patch.yml "..."     # apply a patch layer after the profile
+npm run coridis -- --preset minimal "..."              # read only, no web tools
+npm run coridis -- --preset tavily "..."               # Tavily-only preset
+npm run coridis -- --patch ./local.patch.yml "..."     # apply a patch after the preset
 npm run coridis -- --profile headless "..."            # select a profile from profiles/
+./dsh                                                  # local toolchain + build + TUI (standard preset)
+./dsh --preset minimal                                 # TUI without web tools
 ```
 
-The CLI reads `DEEPSEEK_API_KEY` for the model and `TAVILY_API_KEY` for web search. Relative
-`read` paths resolve against the directory where the CLI runs. `CORIDIS_PROFILE_DIR` overrides the
-profile directory.
+The CLI reads `DEEPSEEK_API_KEY` for the model and the DeepSeek web backends. `standard`
+mounts both search providers and both fetch providers, then selects one per capability through
+`updates.web.config.searchProvider` / `fetchProvider` in
+[`presets/standard.yml`](presets/standard.yml); edit those values to switch backends without
+changing the command. `--preset tavily` is a Tavily-only alternative, and `--preset minimal`
+mounts no web tools. Relative `read` paths resolve against the directory where the CLI runs.
+`CORIDIS_PROFILE_DIR` and `CORIDIS_PRESET_DIR` override their directories.
 
 ## Tests
 
 `npm test` runs Vitest against package sources (no build required). The suite covers scope
 visibility, Session derivation, prompt assembly, the tool pipeline, adapter selection and wire
 mapping, the full agent turn/tool cycle, filesystem confinement, web provider behavior, profile
-composition, CLI argument parsing, and a minimal LLM request plus `web_search` Agent turn
-(`tests/cordis.spec.ts`).
+and preset composition, CLI argument parsing, and a minimal LLM request plus `web_search` Agent
+turn (`tests/cordis.spec.ts`).
 
 ## Documents
 
@@ -163,6 +202,8 @@ composition, CLI argument parsing, and a minimal LLM request plus `web_search` A
 - [Adding a package](docs/cookbook/adding-a-package.md)
 - [Adding a tool](docs/cookbook/adding-a-tool.md)
 - [High-concurrency continuous crawler tutorial (Chinese)](docs/cookbook/continuous-crawler.md)
+- [web-search design: DeepSeek Search and multiple providers (Chinese)](docs/web-search-design.md)
+- [web-search multi-backend and dynamic priority design (Chinese)](docs/web-search-backends-policy.md)
 - [Agent guide](AGENTS.md)
 
 ## License

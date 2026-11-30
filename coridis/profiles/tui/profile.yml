@@ -1,0 +1,5 @@
+# coridis-tui profile: the shared base layer plus the interactive runner.
+# The app supplies tui-startup values through an in-memory patch layer.
+bundles:
+  - '@coridis/base'
+  - '@coridis/tui'

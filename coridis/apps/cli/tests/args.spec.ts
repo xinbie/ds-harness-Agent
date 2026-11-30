@@ -7,14 +7,16 @@ describe('parseArgs', () => {
       mode: 'run',
       task: 'read the file',
       profile: 'headless',
+      preset: 'standard',
       patches: [],
       json: false,
     })
   })
 
-  it('parses profile, patches, and json forms', () => {
+  it('parses profile, preset, patches, and json forms', () => {
     expect(parseArgs([
       '--profile', 'dev',
+      '--preset=minimal',
       '--patch=a.yml',
       '--patch', 'b.yml',
       '--json',
@@ -23,6 +25,7 @@ describe('parseArgs', () => {
       mode: 'run',
       task: 'go',
       profile: 'dev',
+      preset: 'minimal',
       patches: ['a.yml', 'b.yml'],
       json: true,
     })
@@ -31,6 +34,7 @@ describe('parseArgs', () => {
       mode: 'run',
       task: '--not-a-flag',
       profile: 'prod',
+      preset: 'standard',
       patches: [],
       json: false,
     })
@@ -48,6 +52,8 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['--unknown', 'task'])).toThrow(/unknown option: --unknown/)
     expect(() => parseArgs(['--profile'])).toThrow(/--profile requires a name/)
     expect(() => parseArgs(['--profile='])).toThrow(/--profile requires a name/)
+    expect(() => parseArgs(['--preset'])).toThrow(/--preset requires a name/)
+    expect(() => parseArgs(['--preset=', 'task'])).toThrow(/--preset requires a name/)
     expect(() => parseArgs(['--patch'])).toThrow(/--patch requires a file/)
     expect(() => parseArgs(['--patch=', 'task'])).toThrow(/--patch requires a file/)
   })

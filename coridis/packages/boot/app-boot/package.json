@@ -1,6 +1,6 @@
 {
   "name": "@coridis/app-boot",
-  "description": "Profile/bundle composition and Cordis boot helpers",
+  "description": "Profile/bundle/preset composition and Cordis boot helpers",
   "version": "0.0.0",
   "private": true,
   "type": "module",

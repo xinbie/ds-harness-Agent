@@ -46,8 +46,13 @@ graph TD
   toolweb --> web[web/web]
   toolweb --> prompt
   toolweb --> scope
+  searchdeepseek[web/web-search-deepseek] --> web
   search[web/web-search-tavily] --> web
+  searchserper[web/web-search-serper] --> web
+  searchmulti[web/web-search-multi] --> web
   fetch[web/web-fetch-http] --> web
+  fetchdeepseek[web/web-fetch-deepseek] --> web
+  fetchtavily[web/web-fetch-tavily] --> web
 
   llmdeepseek[llm/llm-deepseek] --> llm
 ```
@@ -60,10 +65,16 @@ graph TD
 - Provider packages import their definition only.
 - `tool-*` packages import definitions and `core/tools`, never a provider.
 - Bundles are composition-only: their source carries no runtime API.
-- `apps/cli` is the only package that knows about profiles and bundles.
+- Presets are composition-only YAML: they add no compile-time edges.
+- `apps/cli` and `apps/tui` know about profiles, bundles, and presets.
 
-## Bundles
+## Bundles and presets
 
-`@coridis/base` mounts the shared rows. `@coridis/headless` mounts the startup provider and runner
-and overrides `system-prompt` config. Neither bundle imports the packages it mounts; composition
-happens through `cordis.patch.yml` `name` fields resolved at boot.
+`@coridis/base` mounts the shared rows, including `read`, the web seam, and the HTTP fetch
+provider. `@coridis/headless` and `@coridis/tui` mount their runners and override `system-prompt`
+config. No bundle imports the packages it mounts; composition happens through
+`cordis.patch.yml` `name` fields resolved at boot.
+
+A preset (`presets/<id>.yml`) is applied after the bundles and before user patch files. It
+mounts optional rows such as `@coridis/web-search-deepseek` and `@coridis/tool-web`; therefore
+`web_search` and `web_fetch` exist only when the selected preset includes them.

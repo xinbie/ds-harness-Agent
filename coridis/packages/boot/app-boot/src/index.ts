@@ -19,11 +19,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import type { Fiber, Plugin } from '@deepseek-ai/cordis'
 import { load } from 'js-yaml'
+import { StartupError } from './errors.ts'
 
-/** A startup failure that the CLI renders as a diagnostic instead of a stack. */
-export class StartupError extends Error {
-  override readonly name = 'StartupError'
-}
+export * from './errors.ts'
+export * from './preset.ts'
 
 /** A profile is an ordered list of bundles. */
 export interface ProfileManifest {
@@ -63,6 +62,8 @@ export interface BootOptions {
   readonly home?: string
   /** Extra patch files, applied after the profile's own layers. */
   readonly patches?: readonly string[]
+  /** Preset layers, applied after bundles and before user patch files. */
+  readonly presetLayers?: readonly PatchLayer[]
   /**
    * File to resolve bundle and inline plugin names from. The CLI passes its
    * own package file, because a bare profile directory has no dependencies.
@@ -189,6 +190,10 @@ async function compose(
   for (const bundleName of profile.bundles) {
     const bundle = resolveBundle(bundleName, anchor)
     apply(await readPatchFile(bundle.patchFile), bundle.packageFile, bundle.patchFile)
+  }
+
+  for (const [index, layer] of (options.presetLayers ?? []).entries()) {
+    apply(layer, anchor, `preset layer ${index + 1}`)
   }
 
   for (const file of options.patches ?? []) {

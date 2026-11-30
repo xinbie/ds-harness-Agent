@@ -48,22 +48,11 @@
     - id: web
       name: '@coridis/web'
 
-    - id: web-search-tavily
-      name: '@coridis/web-search-tavily'
-      config:
-        apiKeyEnv: TAVILY_API_KEY
-
     - id: web-fetch-http
       name: '@coridis/web-fetch-http'
       config:
         timeoutMs: 30000
         maxOutputChars: 200000
-
-    - id: tool-web
-      name: '@coridis/tool-web'
-      config:
-        search: true
-        fetch: true
 
     - id: agent
       name: '@coridis/agent'

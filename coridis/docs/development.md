@@ -3,7 +3,8 @@
 ## Prerequisites
 
 - Node.js >= 20.19 with npm >= 10 (bundled with Node.js)
-- Runtime credentials: `DEEPSEEK_API_KEY` for the model and `TAVILY_API_KEY` for web search
+- Runtime credentials: `DEEPSEEK_API_KEY` for the model and the default DeepSeek Search;
+  `TAVILY_API_KEY` is needed when `standard.yml` selects `tavily` or for `--preset tavily`
 
 ## Setup
 
@@ -66,8 +67,11 @@ The minimal product is implemented end to end along the planned order:
 2. `llm/llm` + `llm/llm-deepseek` — adapter selection and the OpenAI-compatible wire adapter
 3. `core/agent` + `core/agent-loop` — one turn/step driver with tool-call cycles and a step cap
 4. `fs/fs` + `fs/fs-local` + `fs/tool-fs` — confined local reads and the `read` tool
-5. `web/web` + `web-fetch-http` + `web-search-tavily` + `web/tool-web` — the two web tools
-6. `boot/app-boot` + `apps/cli` + `bundle/headless` — profile composition and the one-shot runner
+5. `web/web` + `web-search-deepseek` + `web-search-tavily` + `web-fetch-http` +
+   `web-fetch-deepseek` + `web/tool-web` — the two web tools and swappable search/fetch
+   providers
+6. `presets/` + `boot/app-boot` preset layers + `apps/cli` + `bundle/headless` — profile/preset
+   composition and the one-shot runner
 7. tests and structured errors
 
 Known boundaries are listed under "Intentional simplifications" in

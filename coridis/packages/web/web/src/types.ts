@@ -9,7 +9,10 @@
 export interface WebSearchSource {
   readonly title: string
   readonly url: string
+  /** Short excerpt suitable for UI display. */
   readonly snippet?: string
+  /** Longer excerpt suitable for the model, when the provider supplies one. */
+  readonly summary?: string
 }
 
 /** One search request. */

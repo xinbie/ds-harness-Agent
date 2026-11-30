@@ -190,7 +190,7 @@
 ## 8. 约束与依赖
 
 - 框架：`@deepseek-ai/cordis` 4.0.6-alpha.1（DeepSeek Harness vendored fork）。
-- 模型：DeepSeek；搜索：Tavily（按需配置）。
+- 模型：DeepSeek；搜索：DeepSeek Search（默认）/ Tavily（可选，按需配置）。
 - 现有代码只提供最小运行时，采集、抽取、资产、归因、报告均需新增包与接缝。
 - 当前限制：会话仅内存；无持久化、压缩、恢复；无沙箱、审批、配额与遥测。
 - 数据源许可与抓取权限需逐站点确认。

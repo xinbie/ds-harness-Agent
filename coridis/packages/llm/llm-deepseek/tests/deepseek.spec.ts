@@ -172,6 +172,25 @@ describe('DeepSeek adapter', () => {
     }))).rejects.toThrow(/invalid JSON/)
   })
 
+  it('explains content-safety rejections instead of dumping escaped JSON', async () => {
+    vi.stubEnv('DEEPSEEK_API_KEY', 'secret')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      error: {
+        message: 'Content Exists Risk (request_id: request-123)',
+        type: 'invalid_request_error',
+        param: null,
+        code: 'invalid_request_error',
+      },
+    }), { status: 400 })))
+    const ctx = await mount()
+    await expect(collect(ctx.llm.stream({
+      model: 'deepseek-chat',
+      messages: [{ role: 'user', content: 'hi' }],
+    }))).rejects.toThrow(
+      /content safety check rejected the request .*Ctrl\+L.*request_id: request-123/,
+    )
+  })
+
   it('surfaces provider errors and an absent choice', async () => {
     vi.stubEnv('DEEPSEEK_API_KEY', 'secret')
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: { message: 'bad key' } })))

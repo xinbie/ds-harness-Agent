@@ -13,6 +13,11 @@ apps/<name>/                  only for a product assembly
 The package name is `@coridis/<name>`. One package owns one concern; a seam's Definition and
 Provider stay in separate packages unless they are inseparable.
 
+Web capability packages use `<domain>-<capability>-<vendor-or-transport>`:
+`web-search-brave`, `web-fetch-http`, `web-browser-playwright`. Package names, directories,
+plugin ids, and bundle ids use kebab-case. Model-facing tool names stay snake_case (`web_search`)
+and TypeScript types stay PascalCase (`WebSearchProvider`).
+
 ## 2. Create the directory
 
 ```text

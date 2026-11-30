@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Start the coridis TUI without sourcing the local toolchain by hand.
+# Usage: ./dsh [coridis-tui options] [initial prompt]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+
+if [[ -f "$ROOT/.local/activate.sh" ]]; then
+  # shellcheck source=/dev/null
+  . "$ROOT/.local/activate.sh"
+fi
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "dsh: node not found; expected the project toolchain in $ROOT/.local" >&2
+  exit 127
+fi
+
+BIN="$ROOT/apps/tui/lib/bin.js"
+needs_build=0
+if [[ ! -f "$BIN" ]]; then
+  needs_build=1
+else
+  newer_source="$(find "$ROOT/apps/tui/src" "$ROOT/packages" -type f \
+    \( -path '*/src/*' -o -name 'cordis.patch.yml' -o -name 'package.json' \) \
+    -newer "$BIN" -print -quit)"
+  if [[ -n "$newer_source" ]]; then
+    needs_build=1
+  fi
+fi
+
+if (( needs_build )); then
+  if ! command -v npm >/dev/null 2>&1; then
+    echo "dsh: npm not found; expected the project toolchain in $ROOT/.local" >&2
+    exit 127
+  fi
+  echo "dsh: source changed, rebuilding..." >&2
+  npm run build >&2
+fi
+
+exec node "$BIN" "$@"

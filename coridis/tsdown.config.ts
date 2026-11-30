@@ -10,6 +10,7 @@ export default defineConfig({
     ...globSync(['packages/*/*/package.json'], { cwd: import.meta.dirname })
       .map(file => file.replace(/\/package\.json$/, '')),
     'apps/cli',
+    'apps/tui',
   ],
   entry: ['lib/types/index.js'],
   outDir: 'lib',

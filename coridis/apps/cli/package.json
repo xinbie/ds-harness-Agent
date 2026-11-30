@@ -21,7 +21,14 @@
   "dependencies": {
     "@coridis/app-boot": "*",
     "@coridis/base": "*",
-    "@coridis/headless": "*"
+    "@coridis/headless": "*",
+    "@coridis/tool-web": "*",
+    "@coridis/web-fetch-deepseek": "*",
+    "@coridis/web-fetch-tavily": "*",
+    "@coridis/web-search-deepseek": "*",
+    "@coridis/web-search-multi": "*",
+    "@coridis/web-search-serper": "*",
+    "@coridis/web-search-tavily": "*"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.0.6-alpha.1"

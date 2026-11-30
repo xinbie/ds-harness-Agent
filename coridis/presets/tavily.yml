@@ -1,0 +1,16 @@
+# Tavily variant of the standard preset. Only one search provider is mounted,
+# so ctx.web auto-selects it without a global searchProvider setting.
+id: tavily
+name: Tavily
+description: Filesystem read plus web_search and web_fetch using Tavily.
+plugins:
+  - id: web-search-tavily
+    name: '@coridis/web-search-tavily'
+    config:
+      apiKeyEnv: TAVILY_API_KEY
+
+  - id: tool-web
+    name: '@coridis/tool-web'
+    config:
+      search: true
+      fetch: true

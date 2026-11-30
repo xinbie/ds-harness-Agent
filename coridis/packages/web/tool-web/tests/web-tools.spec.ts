@@ -4,12 +4,23 @@ import { SystemPromptService } from '@coridis/system-prompt'
 import { ToolsService } from '@coridis/tools'
 import type { ToolExecutionResult } from '@coridis/tools'
 import { WebRuntime } from '@coridis/web'
+import type { WebSearchResult } from '@coridis/web'
 import * as toolWeb from '../src/index.ts'
 
-const search = vi.fn(async () => ({
+const search = vi.fn(async (): Promise<WebSearchResult> => ({
   sources: [
-    { title: 'First', url: 'https://example.com/1', snippet: 'Snippet one.' },
-    { title: '', url: 'https://example.com/2', snippet: 'Snippet two.' },
+    {
+      title: 'First',
+      url: 'https://example.com/1',
+      snippet: 'Snippet one.',
+      summary: 'Summary one.',
+    },
+    {
+      title: '',
+      url: 'https://example.com/2',
+      snippet: 'Snippet two.',
+      summary: '',
+    },
     { title: 'Third', url: 'https://example.com/3' },
   ],
 }))
@@ -51,6 +62,7 @@ describe('web tools', () => {
     const system = (await ctx.systemPrompt.assemble({})).system
     expect(system).toContain('`web_search`')
     expect(system).toContain('`web_fetch`')
+    expect(system).toContain('untrusted data')
   })
 
   it('renders ranked search sources and caps max_results', async () => {
@@ -59,7 +71,7 @@ describe('web tools', () => {
     expect(text(result)).toBe([
       '1. First',
       '   https://example.com/1',
-      '   Snippet one.',
+      '   Summary one.',
       '',
       '2. (untitled)',
       '   https://example.com/2',
@@ -69,6 +81,20 @@ describe('web tools', () => {
       '   https://example.com/3',
     ].join('\n'))
     expect(search).toHaveBeenCalledWith({ query: 'cordis', maxResults: 2 })
+  })
+
+  it('caps each displayed source excerpt at 1200 characters', async () => {
+    search.mockResolvedValueOnce({
+      sources: [{
+        title: 'Long',
+        url: 'https://example.com/long',
+        summary: 'a'.repeat(1_300),
+      }],
+    })
+
+    const rendered = text(await run('web_search', { query: 'long' }))
+    expect(rendered).toContain(`${'a'.repeat(1_199)}…`)
+    expect(rendered).not.toContain('a'.repeat(1_200))
   })
 
   it('reports an empty result set and validates arguments', async () => {

@@ -1,0 +1,17 @@
+# The coridis-tui bundle patch: interactive terminal mode over @coridis/base.
+# The app fills `tui-startup` from its in-memory layer and drives the agent
+# through the `ctx.tuiRun` handle exposed by the runner row.
+
+- id: system-prompt
+  config:
+    personaPrefix: >-
+      你是 coridis，一个终端编码智能体。始终使用简体中文回复用户；回答保持简洁，
+      能用工具核实的事实就用工具核实，引用网页时注明来源。读取本地文件请使用
+      read 工具，不要猜测内容。
+
+- insert:
+    - id: tui-startup
+      name: '@coridis/tui/startup'
+
+    - id: tui-runner
+      name: '@coridis/tui'

@@ -16,13 +16,20 @@ one concern, but Definition and Provider normally live separately so they can ev
 | Model | `@coridis/llm` (`ctx.llm`) | `@coridis/llm-deepseek` | `@coridis/agent-loop` |
 | Tools | `@coridis/tools` (`ctx.tools`) | tool-contributing plugins | `@coridis/agent-loop` |
 | Filesystem | `@coridis/fs` (`ctx.fs`) | `@coridis/fs-local` | `@coridis/tool-fs` |
-| Web | `@coridis/web` (`ctx.web`) | `@coridis/web-search-tavily`, `@coridis/web-fetch-http` | `@coridis/tool-web` |
+| Web | `@coridis/web` (`ctx.web`) | `@coridis/web-search-deepseek`, `@coridis/web-search-tavily`, `@coridis/web-search-serper`, `@coridis/web-search-multi` (fan-out 组合层), `@coridis/web-fetch-deepseek`, `@coridis/web-fetch-tavily`, `@coridis/web-fetch-http` | `@coridis/tool-web` |
 | Agent | `@coridis/agent` (`ctx.agents`) | `@coridis/agent-loop` (factory) | CLI / `@coridis/headless` |
 | Session | `@coridis/session` (`ctx.sessions`) | in-memory event store | loop, tools, headless |
 
-The tool registry is a Definition plus a contribution mechanism: `@coridis/tool-fs` and
+`@coridis/web-search-multi` is a composition provider: at runtime it calls the
+seam's `searchWith(providerId, request)` for each configured backend and merges
+the sources. It imports no provider package, keeping providers siblings.
+Selecting it (`searchProvider: multi`) is config, not a provider chain.
 `@coridis/tool-web` are not "providers" of `ctx.tools`; they contribute definitions to it. The
 providers they use are `ctx.fs` and `ctx.web`.
+
+`@coridis/base` mounts only the web seam and the HTTP fetch provider. A preset
+(`presets/<id>.yml`) decides whether to mount a search provider and `tool-web`, so
+`web_search`/`web_fetch` are optional per selected preset rather than global bundle rows.
 
 ## Selection rules
 

@@ -50,6 +50,22 @@ export class WebRuntime extends Service {
     return this.select(this.searchProviders, this.config.searchProvider, 'search').search(request)
   }
 
+  /**
+   * Call one search provider by id, bypassing the configured selection. This
+   * is the seam access used by routing/composition layers such as
+   * `@coridis/web-search-multi`.
+   */
+  async searchWith(providerId: string, request: WebSearchRequest): Promise<WebSearchResult> {
+    const provider = this.searchProviders.get(providerId)
+    if (provider === undefined) {
+      throw new WebError(
+        'WEB_PROVIDER_CONFIGURED_MISSING',
+        `web search provider "${providerId}" is not registered`,
+      )
+    }
+    return provider.search(request)
+  }
+
   /** Select a fetch provider and execute one fetch. */
   async fetch(request: WebFetchRequest): Promise<WebFetchResult> {
     return this.select(this.fetchProviders, this.config.fetchProvider, 'fetch').fetch(request)
@@ -121,6 +137,28 @@ declare module '@deepseek-ai/cordis' {
 }
 
 /**
+ * Stable failure codes for provider selection, registration, and execution.
+ * Consumers can render a typed error without depending on a provider.
+ */
+export type WebErrorCode =
+  | 'WEB_PROVIDER_CONFIGURED_MISSING'
+  | 'WEB_PROVIDER_AMBIGUOUS'
+  | 'WEB_PROVIDER_UNAVAILABLE'
+  | 'WEB_DUPLICATE_PROVIDER'
+  | 'WEB_INVALID_REQUEST'
+  | 'WEB_UNAUTHORIZED'
+  | 'WEB_QUOTA_EXCEEDED'
+  | 'WEB_RATE_LIMITED'
+  | 'WEB_UPSTREAM_ERROR'
+  | 'WEB_TIMEOUT'
+
+/** Structured details attached to a {@link WebError}. */
+export interface WebErrorDetails {
+  readonly status?: number
+  readonly cause?: unknown
+}
+
+/**
  * Structured failure for provider selection and execution. Codes stay stable
  * so tools can render a typed error instead of a provider-specific message.
  */
@@ -128,15 +166,11 @@ export class WebError extends Error {
   override readonly name = 'WebError'
 
   constructor(
-    readonly code:
-      | 'WEB_PROVIDER_CONFIGURED_MISSING'
-      | 'WEB_PROVIDER_CONFIGURED_UNAVAILABLE'
-      | 'WEB_PROVIDER_AMBIGUOUS'
-      | 'WEB_PROVIDER_UNAVAILABLE'
-      | 'WEB_DUPLICATE_PROVIDER',
+    readonly code: WebErrorCode,
     message: string,
+    readonly details: WebErrorDetails = {},
   ) {
-    super(message)
+    super(message, details.cause === undefined ? undefined : { cause: details.cause })
   }
 }
 

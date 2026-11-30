@@ -43,9 +43,7 @@
     "@coridis/fs-local": "*",
     "@coridis/tool-fs": "*",
     "@coridis/web": "*",
-    "@coridis/web-search-tavily": "*",
     "@coridis/web-fetch-http": "*",
-    "@coridis/tool-web": "*",
     "@coridis/agent": "*",
     "@coridis/agent-loop": "*"
   }

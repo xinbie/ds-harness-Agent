@@ -116,11 +116,80 @@ describe('WebRuntime', () => {
     }
   })
 
+  it('calls a provider by id through searchWith regardless of the configured selection', async () => {
+    const web = await mount({ searchProvider: 'first-search' })
+    web.registerSearchProvider(searchProvider)
+    const secondSearch: WebSearchProvider = {
+      id: 'second-search',
+      async search() {
+        return { sources: [{ title: 'Second', url: 'https://example.com/second' }] }
+      },
+    }
+    web.registerSearchProvider(secondSearch)
+
+    expect(await web.searchWith('fake-search', { query: 'q' })).toEqual({
+      sources: [{ title: 'Hit', url: 'https://example.com/?q=q' }],
+    })
+    expect(await web.searchWith('second-search', { query: 'q' })).toEqual({
+      sources: [{ title: 'Second', url: 'https://example.com/second' }],
+    })
+
+    await expect(web.searchWith('missing', { query: 'q' })).rejects.toMatchObject({
+      code: 'WEB_PROVIDER_CONFIGURED_MISSING',
+    })
+  })
+
   it('unregisters providers through their disposers', async () => {
     const web = await mount()
     const dispose = web.registerSearchProvider(searchProvider)
     dispose()
     expect(web.providers().search).toEqual([])
     await expect(web.search({ query: 'q' })).rejects.toThrow(/no web search provider is registered/)
+  })
+
+  it('passes optional summaries through unchanged', async () => {
+    const web = await mount()
+    web.registerSearchProvider({
+      id: 'summary-search',
+      async search() {
+        return {
+          sources: [{
+            title: 'Summary',
+            url: 'https://example.com/summary',
+            snippet: 'Short.',
+            summary: 'Longer text for the model.',
+          }],
+        }
+      },
+    })
+
+    expect(await web.search({ query: 'q' })).toEqual({
+      sources: [{
+        title: 'Summary',
+        url: 'https://example.com/summary',
+        snippet: 'Short.',
+        summary: 'Longer text for the model.',
+      }],
+    })
+  })
+
+  it('preserves structured execution errors and their details', async () => {
+    const web = await mount()
+    const cause = new Error('socket closed')
+    web.registerSearchProvider({
+      id: 'failing-search',
+      async search() {
+        throw new WebError('WEB_RATE_LIMITED', 'slow down', { status: 429, cause })
+      },
+    })
+
+    const error = await web.search({ query: 'q' }).catch((failure: unknown) => failure)
+    expect(error).toBeInstanceOf(WebError)
+    expect(error).toMatchObject({
+      code: 'WEB_RATE_LIMITED',
+      message: 'slow down',
+      details: { status: 429, cause },
+    })
+    expect((error as WebError).cause).toBe(cause)
   })
 })

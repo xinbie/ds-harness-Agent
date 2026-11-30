@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "./../../packages/boot/app-boot"
+    },
+    {
+      "path": "./../../packages/core/session"
+    },
+    {
+      "path": "./../../packages/bundle/tui"
+    },
+    {
+      "path": "./../../packages/tui/theme"
+    },
+    {
+      "path": "./../../packages/tui/render"
+    },
+    {
+      "path": "./../../packages/tui/components"
+    }
+  ]
+}

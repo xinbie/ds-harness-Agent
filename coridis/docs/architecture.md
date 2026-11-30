@@ -13,21 +13,26 @@ composition itself — so each is replaceable from configuration.
 There is no privileged core to patch. A new capability is mounted beside the others, and its
 registrations unwind when the plugin unloads.
 
-## Profiles and bundles
+## Profiles, bundles, and presets
 
 A running coridis is a plugin tree composed at boot from ordered layers.
 
-- A **profile** is a named composition. It lists the bundles it stacks and holds the user's own
-  `cordis.patch.yml`. `profiles/headless/profile.yml` is the shipped profile.
+- A **profile** is a named composition. It lists the bundles it stacks. A profile can also use a
+  user `cordis.patch.yml`, and the apps accept `--patch` overlays.
 - A **bundle** is a distribution format for Cordis config rows and the code they mount. A bundle
   declares its patch in `package.json` under `coridis.bundle.patch`.
-- Layers apply to an empty entry list: the profile's ordered bundles, then the user's patch, then
-  `--patch` overlays. A patch targets a row by id and replaces its whole `config`, or inserts new
-  rows.
+- A **preset** is `presets/<id>.yml`, a `plugins` list for optional capabilities. The apps select
+  one with `--preset`; it applies after bundles and before user patches.
+- Layers apply to an empty entry list: the profile's ordered bundles, the selected preset, the
+  user's patch files, then in-memory startup layers. A patch targets a row by id and replaces its
+  whole `config`, or inserts new rows.
 
 `@coridis/base` is the shared first layer: session, model seam and DeepSeek provider, prompt,
-tools, filesystem seam and local provider, file tool, web seam and providers, web tool, agent
-registry, and loop. `@coridis/headless` adds the one-shot startup provider and runner.
+tools, filesystem seam and local provider, file tool, web seam and HTTP fetch provider, agent
+registry, and loop. `@coridis/headless` adds the one-shot startup provider and runner. The
+`standard` preset adds `web-search-deepseek`, `web-search-tavily`, and `tool-web`, then selects a
+search provider through its `web` update row; `minimal` adds no web tools, and `tavily` is a
+Tavily-only preset.
 
 ## Core packages
 
@@ -112,6 +117,7 @@ model-visible inputs require Session events.
 | Add web search or fetch | register a provider on `ctx.web` |
 | Intercept a request or tool | use its `agent/*`, `tools/*`, or `llm/stream` event |
 | Add model-facing context | append a Session event and add a prompt section |
+| Enable optional tools per agent | add plugin rows to a preset under `presets/` |
 | Add a human command | extend the CLI and mount a plugin; do not fake a model turn |
 | Add a product surface | add a bundle + profile, not a branch in the loop |
 

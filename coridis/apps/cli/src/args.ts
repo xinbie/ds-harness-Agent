@@ -12,6 +12,7 @@ export type Invocation =
       readonly mode: 'run'
       readonly task: string
       readonly profile: string
+      readonly preset: string
       readonly patches: readonly string[]
       readonly json: boolean
     }
@@ -26,12 +27,13 @@ export class UsageError extends Error {
 const HELP_FLAGS = new Set(['-h', '--help'])
 const VERSION_FLAGS = new Set(['-v', '--version'])
 
-/** Parse `"<task>"`, `--profile <name>`, repeated `--patch <file>`, `--json`. */
+/** Parse `"<task>"`, `--profile <name>`, `--preset <name>`, patches, and `--json`. */
 export function parseArgs(argv: readonly string[]): Invocation {
   if (argv.some(argument => HELP_FLAGS.has(argument))) return { mode: 'help' }
   if (argv.some(argument => VERSION_FLAGS.has(argument))) return { mode: 'version' }
 
   let profile = 'headless'
+  let preset = 'standard'
   let json = false
   const patches: string[] = []
   const positional: string[] = []
@@ -58,6 +60,16 @@ export function parseArgs(argv: readonly string[]): Invocation {
       profile = value
       continue
     }
+    if (argument === '--preset' || argument.startsWith('--preset=')) {
+      const value = argument === '--preset'
+        ? argv[++index]
+        : argument.slice('--preset='.length)
+      if (value === undefined || value === '') {
+        throw new UsageError('--preset requires a name')
+      }
+      preset = value
+      continue
+    }
     if (argument === '--patch' || argument.startsWith('--patch=')) {
       const value = argument === '--patch'
         ? argv[++index]
@@ -78,5 +90,5 @@ export function parseArgs(argv: readonly string[]): Invocation {
   if (task === '') {
     throw new UsageError('a task is required')
   }
-  return { mode: 'run', task, profile, patches, json }
+  return { mode: 'run', task, profile, preset, patches, json }
 }

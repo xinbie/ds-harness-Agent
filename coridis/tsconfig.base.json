@@ -63,8 +63,23 @@
       "@coridis/web-search-tavily": [
         "./packages/web/web-search-tavily/src/index.ts"
       ],
+      "@coridis/web-search-deepseek": [
+        "./packages/web/web-search-deepseek/src/index.ts"
+      ],
+      "@coridis/web-search-serper": [
+        "./packages/web/web-search-serper/src/index.ts"
+      ],
+      "@coridis/web-search-multi": [
+        "./packages/web/web-search-multi/src/index.ts"
+      ],
       "@coridis/web-fetch-http": [
         "./packages/web/web-fetch-http/src/index.ts"
+      ],
+      "@coridis/web-fetch-deepseek": [
+        "./packages/web/web-fetch-deepseek/src/index.ts"
+      ],
+      "@coridis/web-fetch-tavily": [
+        "./packages/web/web-fetch-tavily/src/index.ts"
       ],
       "@coridis/tool-web": [
         "./packages/web/tool-web/src/index.ts"
@@ -80,6 +95,24 @@
       ],
       "@coridis/headless/startup": [
         "./packages/bundle/headless/src/startup.ts"
+      ],
+      "@coridis/tui-theme": [
+        "./packages/tui/theme/src/index.ts"
+      ],
+      "@coridis/tui-render": [
+        "./packages/tui/render/src/index.ts"
+      ],
+      "@coridis/tui-components": [
+        "./packages/tui/components/src/index.ts"
+      ],
+      "@coridis/tui/startup": [
+        "./packages/bundle/tui/src/startup.ts"
+      ],
+      "@coridis/tui": [
+        "./packages/bundle/tui/src/index.ts"
+      ],
+      "@coridis/tui-app/lib/bin.js": [
+        "./apps/tui/src/bin.ts"
       ],
       "@coridis/cli/lib/bin.js": [
         "./apps/cli/src/bin.ts"

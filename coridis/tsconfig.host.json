@@ -46,7 +46,22 @@
       "path": "./packages/web/web-search-tavily"
     },
     {
+      "path": "./packages/web/web-search-deepseek"
+    },
+    {
+      "path": "./packages/web/web-search-serper"
+    },
+    {
+      "path": "./packages/web/web-search-multi"
+    },
+    {
       "path": "./packages/web/web-fetch-http"
+    },
+    {
+      "path": "./packages/web/web-fetch-deepseek"
+    },
+    {
+      "path": "./packages/web/web-fetch-tavily"
     },
     {
       "path": "./packages/web/tool-web"
@@ -61,7 +76,22 @@
       "path": "./packages/bundle/headless"
     },
     {
+      "path": "./packages/tui/theme"
+    },
+    {
+      "path": "./packages/tui/render"
+    },
+    {
+      "path": "./packages/tui/components"
+    },
+    {
+      "path": "./packages/bundle/tui"
+    },
+    {
       "path": "./apps/cli"
+    },
+    {
+      "path": "./apps/tui"
     }
   ]
 }

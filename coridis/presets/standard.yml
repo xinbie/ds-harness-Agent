@@ -1,0 +1,56 @@
+# Standard agent preset: filesystem read plus web search/fetch.
+# Both search providers and the DeepSeek fetch provider are mounted;
+# `updates.web.config` picks the active provider for each capability.
+id: standard
+name: Standard
+description: Filesystem read plus web_search and web_fetch with selectable backends.
+plugins:
+  - id: web-search-deepseek
+    name: '@coridis/web-search-deepseek'
+    config:
+      apiKeyEnv: DEEPSEEK_API_KEY
+      timeoutMs: 30000
+      maxRetries: 1
+
+  - id: web-search-tavily
+    name: '@coridis/web-search-tavily'
+    config:
+      apiKeyEnv: TAVILY_API_KEY
+
+  - id: web-search-serper
+    name: '@coridis/web-search-serper'
+    config:
+      apiKeyEnv: SERPER_API_KEY
+      timeoutMs: 30000
+      maxRetries: 1
+
+  - id: web-search-multi
+    name: '@coridis/web-search-multi'
+    config:
+      backends: [deepseek, tavily, serper]
+      maxSources: 10
+      tolerateFailures: true
+
+  - id: web-fetch-deepseek
+    name: '@coridis/web-fetch-deepseek'
+    config:
+      apiKeyEnv: DEEPSEEK_API_KEY
+      timeoutMs: 30000
+      maxRetries: 1
+
+  - id: web-fetch-tavily
+    name: '@coridis/web-fetch-tavily'
+    config:
+      apiKeyEnv: TAVILY_API_KEY
+
+  - id: tool-web
+    name: '@coridis/tool-web'
+    config:
+      search: true
+      fetch: true
+
+updates:
+  - id: web
+    config:
+      searchProvider: multi # multi | deepseek | tavily | serper
+      fetchProvider: tavily # deepseek | http | tavily

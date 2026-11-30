@@ -19,7 +19,9 @@
     "test": "vitest run",
     "test:web": "vitest run tests/web-request.spec.ts --reporter=verbose",
     "dev": "npm run build && node apps/cli/lib/bin.js",
-    "coridis": "node apps/cli/lib/bin.js"
+    "coridis": "node apps/cli/lib/bin.js",
+    "dev:tui": "npm run build && node apps/tui/lib/bin.js",
+    "coridis-tui": "node apps/tui/lib/bin.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

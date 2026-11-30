@@ -144,7 +144,7 @@ async function* streamCompletion(options: StreamOptions): AsyncGenerator<StreamC
 
     const text = await response.text()
     if (!response.ok) {
-      throw new Error(`DeepSeek request failed (${response.status}): ${truncate(text)}`)
+      throw new Error(`DeepSeek request failed (${response.status}): ${describeFailure(text)}`)
     }
 
     let data: WireResponse
@@ -238,4 +238,41 @@ function mapFinishReason(reason: string | null | undefined): 'stop' | 'length' {
 
 function truncate(text: string, limit = 500): string {
   return text.length <= limit ? text : `${text.slice(0, limit)}…`
+}
+
+/**
+ * Turn raw non-OK bodies into readable failures. DeepSeek's content-safety
+ * vote (`Content Exists Risk`) hides inside the JSON error message, so give it
+ * an actionable explanation instead of a screenful of escaped JSON.
+ */
+function describeFailure(text: string): string {
+  const message = wireErrorMessage(text)
+  if (message !== undefined && message.includes('Content Exists Risk')) {
+    const requestId = /request_id:\s*([^\s)]+)/.exec(message)?.[1]
+    return [
+      'content safety check rejected the request (Content Exists Risk).',
+      'Clear the session (Ctrl+L), rephrase the task, and avoid sending sensitive strings from search results verbatim.',
+      ...(requestId === undefined ? [] : [`request_id: ${requestId}`]),
+    ].join(' ')
+  }
+  return truncate(text)
+}
+
+function wireErrorMessage(text: string): string | undefined {
+  try {
+    const data: unknown = JSON.parse(text)
+    if (
+      typeof data === 'object'
+      && data !== null
+      && !Array.isArray(data)
+      && typeof (data as Record<string, unknown>).error === 'object'
+      && (data as Record<string, unknown>).error !== null
+    ) {
+      const message = ((data as Record<string, unknown>).error as Record<string, unknown>).message
+      return typeof message === 'string' ? message : undefined
+    }
+  } catch {
+    // Fall through to the raw body.
+  }
+  return undefined
 }

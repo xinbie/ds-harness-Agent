@@ -1,10 +1,9 @@
 # web-search 多后端接入与动态优先级设计（Serper、Tavily、DeepSeek）
 
-> 状态：**设计讨论，部分实现**（2026-11-26 起草）。§8 步骤 2（Serper backend 接入）已实现：
-> `@coridis/web-search-serper` 已按 §2/§3 落地并挂进 `presets/standard.yml`（Tavily 早已接入）；
-> 静态多后端并发（`@coridis/web-search-multi` 扇出合并，依赖 §4.4 的 `web.searchWith`）也已实现，
-> `searchProvider: multi` 可用。policy 路由层、分类器与持久化（§8 步骤 3a/3b）尚未实现。
-> 本文仍是其余部分的实施依据。
+> 状态：**已实现**（2026-11-26 起草，2026-11-30 完成）。Serper backend、静态扇出
+> （`web-search-multi`）与动态路由层（`@coridis/web-search-policy`：查询分桶、质量评分、
+> 重搜惩罚、429 冷却、memory 持久化）均已落地，`presets/standard.yml` 默认使用
+> `searchProvider: policy`。实现细节与偏差见文末 [§10 实现记录](#10-实现记录)。
 >
 > 现有依据：[web-search 设计与 DeepSeek 接入](web-search-design.md)、
 > [`@coridis/web`](../packages/web/web/src/index.ts)、
@@ -148,44 +147,53 @@ Definition 变胖）、更不应该写进 provider（provider 之间互不感知
 
 ### 4.3 指标与评分
 
-每个**（provider, 查询类别）**对维护一个滑动窗口（默认 20 个样本），样本字段：
+每个**（provider, 查询类别）**对维护一组**指数衰减的累计计数**（实现采用累计器而非
+固定窗口，便于写入 memory 文件；半衰期默认 5 分钟）：
 
 ```ts
-interface ProviderSample {
-  readonly ts: number            // 时间戳
-  readonly ok: boolean           // 是否返回有效结果
-  readonly sources: number       // 命中条数
-  readonly withExcerpt: boolean  // 至少一条带 snippet/summary
-  readonly latencyMs: number     // 端到端延迟
-  readonly rateLimited: boolean  // 是否 429
+interface ProviderStats {
+  samples: number        // 参与评分的次数（含重搜惩罚）
+  hit: number            // 命中（sources > 0）
+  empty: number          // 空结果
+  errors: number         // 执行失败
+  rateLimited: number    // 其中 429
+  reSearch: number       // 被判定为无效检索
+  sourceSum: number      // 命中条数总和
+  latencyEmaMs: number   // 延迟 EMA（不随时间衰减）
+  lastSampleAt: number
+  lastHitAt: number
+  lastRateLimitAt: number
 }
 ```
 
-信号（对样本按指数衰减加权，半衰期默认 5 分钟）：
+评分（`score`）：
 
-| 信号 | 权重方向 | 说明 |
-|---|---|---|
-| 成功且 `sources > 0` 且带摘要（命中有质量） | + | 主体评分 |
-| 空结果（`ok` 且 `sources == 0`） | 半罚 | 可能只是查询本身无结果，不能一票否决 |
-| `WEB_UPSTREAM_ERROR` / `WEB_TIMEOUT` | 罚 | 后端不稳定 |
-| `WEB_RATE_LIMITED` | 重罚 + 冷却 | 冷却期内（默认 30s）不选该后端 |
-| 延迟 | 对数归一惩罚 | 「短时间检索命中」落在延迟项与命中加成 |
-| **短时命中加成** | + | 最近 5s 内有一次高质量命中，该后端权重 ×1.5 |
+```text
+denominator = max(samples, 5)          # 小样本平滑，避免 1 次命中就封顶
+score = baseWeight
+      + 2   * hit / denominator
+      - 1.5 * empty / denominator
+      - 2   * errors / denominator
+      - 4   * rateLimited / denominator
+      - 1   * reSearch / denominator
+      - 0.5 * min(1, latencyEmaMs / 5000)
+      + 0.75（若最近 burstMs=5s 内有过命中）
+```
 
 每请求选择算法：
 
 ```text
 0. cls = classify(request.query)                       # §4.3.1 规则分类器
-1. filters = candidates − 冷却中的后端
-2. 若 filters 为空 → 全部候选，均匀随机（宁可用也报错）
-3. 冷启动（该类别下任一候选样本 < 3 → 回退全局样本；全局也 < 3）→ filters 内均匀随机
-4. 否则按该类别 softmax(score(cls) / τ) 抽样；τ 由 config.exploration 控制（默认 0.15）
-5. 记录样本（写入 (provider, cls) 窗口）→ 更新权重 → 触发持久化节流写盘（§4.7）
+1. 指纹重搜检测：同指纹在 reSearchMs(120s) 内再次出现 → 给上次 provider 记 reSearch 负样本
+2. filters = candidates − 冷却中的后端（429 后 cooldownMs=30s）
+3. 若 filters 为空 → 全部候选，均匀随机（宁可用也报错）
+4. 冷启动（该类别下任一候选的衰减后 samples < 3）→ filters 内均匀随机
+5. exploration <= 0 → 取最高分；否则 softmax(score / exploration) 抽样（默认 0.15）
+6. 执行后记录样本（结果 / 错误 / 限流）→ 节流写盘（§4.7）
 ```
 
 - **探索率**：`exploration`（0~1）让非最优后端也有出镜机会，防止「热后端一坏全塌」。
-- **防振荡**：单次失败只影响样本窗口的 1/20，不会立刻翻盘；冷却只由 429/持续失败触发的
-  `errorRate > 0.5`（窗口内）产生，避免一次超时就弃用。
+- **防振荡**：分数基于衰减计数，单次失败不会立刻翻盘；只有 429 触发冷却，且冷却到期自动恢复。
 
 #### 4.3.1 查询分桶（类别分类器）
 
@@ -248,7 +256,8 @@ export class WebRuntime extends Service {
 }
 ```
 
-不新增第二个错误类；沿用 `WebError`（code 不变）。`fetch` 侧不动（v1 只对 search 路由）。
+不新增第二个错误类；沿用 `WebError`（code 不变）。`fetch` 侧采用同构设计，见
+[web-fetch 多后端融合与动态路由](web-fetch-backends-policy.md)。
 
 ### 4.5 新增包：`@coridis/web-search-policy`
 
@@ -259,14 +268,14 @@ packages/web/web-search-policy/
 ├── README.md
 ├── src/
 │   ├── index.ts          # name='web-search-policy', Config, apply → ctx.searchPolicy
-│   ├── policy.ts         # 评分、衰减、选择、冷却、重搜指纹（纯逻辑，可注入时间源与随机源）
+│   ├── engine.ts         # 评分、衰减、选择、冷却、重搜指纹（纯逻辑，注入时钟与随机源）
 │   ├── classifier.ts     # §4.3.1 查询类别规则分类器
-│   ├── store.ts          # §4.7 热数据文件的 load/save（原子写、损坏兜底）
-│   └── types.ts          # ProviderSample、ClassScore、PolicySnapshot
+│   └── store.ts          # §4.7 热数据文件的 load/save（原子写、损坏兜底）
 └── tests/
-    ├── policy.spec.ts    # 离线：注入 rng/时钟，覆盖冷启动/命中加成/冷却/探索/防振荡
+    ├── engine.spec.ts    # 冷启动/质量择优/空结果/冷却/分桶隔离/重搜/衰减/探索
     ├── classifier.spec.ts# 类别判定表驱动用例
-    └── store.spec.ts     # 持久化往返、衰减续算、损坏文件兜底
+    ├── store.spec.ts     # 持久化往返、损坏版本兜底、路径解析
+    └── policy.spec.ts    # 插件集成：路由、choice 事件、dispose 落盘
 ```
 
 ```ts
@@ -275,8 +284,6 @@ export interface Config {
   readonly candidates?: readonly string[]
   /** 探索温度；0 = 只选当前最优；默认 0.15。 */
   readonly exploration?: number
-  /** 样本窗口大小；默认 20。 */
-  readonly windowSize?: number
   /** 衰减半衰期（ms）；默认 300000。 */
   readonly halfLifeMs?: number
   /** 429 后冷却时长（ms）；默认 30000。 */
@@ -344,9 +351,9 @@ coridis/
   "updatedAt": 1750000000000,
   "classes": {
     "academic": {
-      "deepseek": { "samples": 34, "success": 31, "empty": 2, "sourceSum": 148, "latencyEmaMs": 812, "errors": 1, "rateLimited": 0, "reSearch": 1, "lastSampleAt": 1750000000000 },
-      "tavily":   { "samples": 12, "success": 8, "empty": 3, "sourceSum": 41, "latencyEmaMs": 1410, "errors": 1, "rateLimited": 0, "reSearch": 4, "lastSampleAt": 1750000000000 },
-      "serper":   { "samples": 9, "success": 9, "empty": 0, "sourceSum": 63, "latencyEmaMs": 640, "errors": 0, "rateLimited": 0, "reSearch": 0, "lastSampleAt": 1750000000000 }
+      "deepseek": { "samples": 34, "hit": 30, "empty": 2, "errors": 1, "rateLimited": 0, "reSearch": 1, "sourceSum": 148, "latencyEmaMs": 812, "lastSampleAt": 1750000000000, "lastHitAt": 1750000000000, "lastRateLimitAt": 0 },
+      "tavily":   { "samples": 12, "hit": 8, "empty": 3, "errors": 1, "rateLimited": 0, "reSearch": 4, "sourceSum": 41, "latencyEmaMs": 1410, "lastSampleAt": 1750000000000, "lastHitAt": 1749999990000, "lastRateLimitAt": 0 },
+      "serper":   { "samples": 9, "hit": 9, "empty": 0, "errors": 0, "rateLimited": 0, "reSearch": 0, "sourceSum": 63, "latencyEmaMs": 640, "lastSampleAt": 1750000000000, "lastHitAt": 1750000000000, "lastRateLimitAt": 0 }
     },
     "general": { }
   }
@@ -365,7 +372,7 @@ coridis/
 
 ## 5. 组装与配置
 
-`presets/standard.yml`（示意，实现后落盘）：
+`presets/standard.yml`（已落盘；此处省略 multi 与 fetch provider 行）：
 
 ```yaml
 plugins:
@@ -395,7 +402,7 @@ plugins:
 updates:
   - id: web
     config:
-      searchProvider: policy   # policy | deepseek | tavily | serper
+      searchProvider: policy   # policy | multi | deepseek | tavily | serper
       fetchProvider: deepseek  # deepseek | http
 ```
 
@@ -406,8 +413,8 @@ updates:
 `WEB_PROVIDER_CONFIGURED_MISSING`（与静态缺 id 行为一致）。v1 不做「policy 缺席时自动
 退回静态 id」的隐式魔法。
 
-`src/plugins/` 镜像入口（保持与 `web-search` 一致的手动宿主约定，下一阶段一并加）：
-`src/plugins/web-search/` 增补 serper 与 policy 的组装 wrapper，逻辑仍在 packages。
+`src/plugins/web-search` / `src/plugins/web-fetch` 继续作为手动宿主镜像（只包装 package，
+不含逻辑）；serper 与 policy 经 preset 挂载，shipped apps 不读取 `src/plugins`。
 
 ## 6. 配置注册清单
 
@@ -473,3 +480,47 @@ updates:
 - `tool-web`、agent-loop、session 零改动；
 - provider 包之间零 import；policy 只依赖 `@coridis/web`；
 - 全部测试离线；构建通过；`SERPER_API_KEY` 与任何 query 原文不出现在提交内容里。
+## 10. 实现记录
+
+2026-11-30 完成 §8 的全部步骤：
+
+| 层 | 实现 |
+|---|---|
+| Seam | `packages/web/web/src/index.ts`：`searchWith(providerId, request)`；`searchProvider: 'policy'` 委托 `ctx.searchPolicy`（未挂载时 `WEB_PROVIDER_CONFIGURED_MISSING`）；新增中性 `WebSearchPolicy` 接口 |
+| Provider | `packages/web/web-search-serper`：`/search`、`X-API-KEY`、`organic[]` 映射、统一 `WebError` |
+| 扇出 | `packages/web/web-search-multi`：并发调用、URL 去重、部分失败容忍（`searchProvider: multi`） |
+| 路由层 | `packages/web/web-search-policy`：`engine.ts`（衰减统计、评分、冷却、重搜指纹、softmax）、`classifier.ts`（academic/news/tech/general）、`store.ts`（memory 文件）、`index.ts`（`ctx.searchPolicy`、`web/policy-choice` 事件、5s 节流落盘） |
+| Memory | `${CORIDIS_DATA_DIR}/search-policy.json`；`dsh` 导出 `CORIDIS_DATA_DIR=$ROOT/.dsh`，未经 dsh 启动回退 `<cwd>/.coridis-home`；`.gitignore` 忽略 `.dsh/` |
+| 组装 | `presets/standard.yml`：三 provider + multi + policy，`searchProvider: policy`；apps 依赖、tsconfig/vitest 已同步 |
+
+与设计稿的偏差（均为实现细化）：
+
+- **滑动窗口 → 指数衰减累计计数**：持久化需要聚合值；`windowSize` 配置项取消，改为
+  `halfLifeMs` 衰减；冷启动判定与评分都基于衰减后的计数。
+- **评分使用 `max(samples, 5)` 平滑**：避免单次命中把分数顶满，同时保留「样本越多越可信」。
+- **重搜指纹记忆只存在单进程内**（不写盘），避免跨重启的冷数据误伤。
+
+测试覆盖（全部离线）：
+
+- `web/tests/web.spec.ts`：`searchWith` 直连、`policy` 委托与缺失报错；
+- `web-search-serper/tests/*`、`web-search-multi/tests/*`：映射、重试、扇出、去重；
+- `web-search-policy/tests/classifier.spec.ts`：四类判定与优先级、ASCII 词边界；
+- `web-search-policy/tests/engine.spec.ts`：冷启动均匀、质量择优、空结果半罚、429 冷却与恢复、
+  分桶隔离、重搜惩罚、时间衰减、softmax 探索、无候选报错；
+- `web-search-policy/tests/store.spec.ts`：往返、缺失、损坏/版本备份、坏记录过滤、路径解析；
+- `web-search-policy/tests/policy.spec.ts`：插件路由、`web/policy-choice`、dispose 落盘；
+- `tests/presets.spec.ts`：standard 的 provider/policy 行与选择。
+
+验证结果：`npm run typecheck`、`npm test`（45 文件 / 266 测试通过）、`npm run build` 通过。
+boot 冒烟（`profiles/tui` + standard preset，`CORIDIS_DATA_DIR` 指向临时目录）：
+
+```text
+searchProvider: policy
+search providers: [ deepseek, tavily, serper, multi ]
+policy mounted: true
+choice: {"cls":"academic","providerId":"tavily","scores":{"deepseek":0,"tavily":0,"serper":0}}
+snapshot: {"academic":{"tavily":{"score":-0.4,"samples":1,"cooling":false}}}
+memory file written: {"tavily":{"samples":1,"errors":1,...}}
+```
+
+冷启动按类别均匀抽取（示例抽到 tavily）；失败被记录为负样本；dispose 时 memory 落盘。

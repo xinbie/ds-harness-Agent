@@ -72,6 +72,9 @@
       "@coridis/web-search-multi": [
         "./packages/web/web-search-multi/src/index.ts"
       ],
+      "@coridis/web-search-policy": [
+        "./packages/web/web-search-policy/src/index.ts"
+      ],
       "@coridis/web-fetch-http": [
         "./packages/web/web-fetch-http/src/index.ts"
       ],
@@ -80,6 +83,12 @@
       ],
       "@coridis/web-fetch-tavily": [
         "./packages/web/web-fetch-tavily/src/index.ts"
+      ],
+      "@coridis/web-fetch-multi": [
+        "./packages/web/web-fetch-multi/src/index.ts"
+      ],
+      "@coridis/web-fetch-policy": [
+        "./packages/web/web-fetch-policy/src/index.ts"
       ],
       "@coridis/tool-web": [
         "./packages/web/tool-web/src/index.ts"

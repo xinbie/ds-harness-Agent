@@ -31,6 +31,13 @@ plugins:
       maxSources: 10
       tolerateFailures: true
 
+  - id: web-search-policy
+    name: '@coridis/web-search-policy'
+    config:
+      candidates: [deepseek, tavily, serper]
+      exploration: 0.15
+      persist: true
+
   - id: web-fetch-deepseek
     name: '@coridis/web-fetch-deepseek'
     config:
@@ -43,6 +50,19 @@ plugins:
     config:
       apiKeyEnv: TAVILY_API_KEY
 
+  - id: web-fetch-multi
+    name: '@coridis/web-fetch-multi'
+    config:
+      backends: [deepseek, tavily, http]
+      tolerateFailures: true
+
+  - id: web-fetch-policy
+    name: '@coridis/web-fetch-policy'
+    config:
+      candidates: [deepseek, tavily, http]
+      exploration: 0.15
+      persist: true
+
   - id: tool-web
     name: '@coridis/tool-web'
     config:
@@ -52,5 +72,5 @@ plugins:
 updates:
   - id: web
     config:
-      searchProvider: multi # multi | deepseek | tavily | serper
-      fetchProvider: tavily # deepseek | http | tavily
+      searchProvider: policy # policy | multi | deepseek | tavily | serper
+      fetchProvider: policy # policy | multi | deepseek | http | tavily

@@ -55,6 +55,9 @@
       "path": "./packages/web/web-search-multi"
     },
     {
+      "path": "./packages/web/web-search-policy"
+    },
+    {
       "path": "./packages/web/web-fetch-http"
     },
     {
@@ -62,6 +65,12 @@
     },
     {
       "path": "./packages/web/web-fetch-tavily"
+    },
+    {
+      "path": "./packages/web/web-fetch-multi"
+    },
+    {
+      "path": "./packages/web/web-fetch-policy"
     },
     {
       "path": "./packages/web/tool-web"

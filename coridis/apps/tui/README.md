@@ -45,7 +45,7 @@ selected preset decides whether `web_search` and `web_fetch` exist:
 
 | Preset | Tools | Search backend | Fetch backend |
 |---|---|---|---|
-| `standard` (default) | `read`, `web_search`, `web_fetch` | `searchProvider` in `standard.yml` | `fetchProvider` in `standard.yml` (default `deepseek`) |
+| `standard` (default) | `read`, `web_search`, `web_fetch` | `searchProvider` in `standard.yml` | `fetchProvider` in `standard.yml` |
 | `minimal` | `read` | none | none |
 | `tavily` | `read`, `web_search`, `web_fetch` | Tavily | `http` (auto-selected) |
 
@@ -57,17 +57,24 @@ selects one per capability with `updates.web.config.searchProvider` /
 updates:
   - id: web
     config:
-      searchProvider: multi   # multi | deepseek | tavily | serper
-      fetchProvider: tavily   # deepseek | http | tavily
+      searchProvider: policy  # policy | multi | deepseek | tavily | serper
+      fetchProvider: policy   # policy | multi | deepseek | http | tavily
 ```
 
-`fetch: deepseek` uses the official Fetch API (`POST /v1/tools/fetch`, same
-`DEEPSEEK_API_KEY`); `fetch: http` falls back to the keyless plain-HTTP
-provider; `fetch: tavily` uses Tavily Extract (`TAVILY_API_KEY`).
-`search: multi` fans one query out to DeepSeek, Tavily, and Serper
-concurrently and merges the sources with URL deduplication; parts that fail
-(one backend without a key, for example) are tolerated as long as at least
-one backend succeeds. The `tavily` preset remains a Tavily-only alternative.
+`fetch: policy` (default) routes each URL to one extractor by URL class and
+history; its statistics live in `${CORIDIS_DATA_DIR}/fetch-policy.json`.
+`fetch: multi` runs DeepSeek Fetch, Tavily Extract, and plain HTTP in parallel
+and keeps the richest successful extraction. `fetch: deepseek` uses the
+official Fetch API (`POST /v1/tools/fetch`, same `DEEPSEEK_API_KEY`);
+`fetch: http` falls back to the keyless plain-HTTP provider; `fetch: tavily`
+uses Tavily Extract (`TAVILY_API_KEY`).
+`search: policy` (default) routes each query to one backend by class and
+history; the statistics live in `${CORIDIS_DATA_DIR}/search-policy.json`
+(`./dsh` points this at `<repo>/.dsh`). `search: multi` fans one query out to
+DeepSeek, Tavily, and Serper concurrently and merges the sources with URL
+deduplication; parts that fail (one backend without a key, for example) are
+tolerated as long as at least one backend succeeds. The `tavily` preset
+remains a Tavily-only alternative.
 
 ```sh
 ./dsh                      # standard

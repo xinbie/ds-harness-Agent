@@ -16,7 +16,7 @@ one concern, but Definition and Provider normally live separately so they can ev
 | Model | `@coridis/llm` (`ctx.llm`) | `@coridis/llm-deepseek` | `@coridis/agent-loop` |
 | Tools | `@coridis/tools` (`ctx.tools`) | tool-contributing plugins | `@coridis/agent-loop` |
 | Filesystem | `@coridis/fs` (`ctx.fs`) | `@coridis/fs-local` | `@coridis/tool-fs` |
-| Web | `@coridis/web` (`ctx.web`) | `@coridis/web-search-deepseek`, `@coridis/web-search-tavily`, `@coridis/web-search-serper`, `@coridis/web-search-multi` (fan-out 组合层), `@coridis/web-fetch-deepseek`, `@coridis/web-fetch-tavily`, `@coridis/web-fetch-http` | `@coridis/tool-web` |
+| Web | `@coridis/web` (`ctx.web`) | `@coridis/web-search-deepseek`, `@coridis/web-search-tavily`, `@coridis/web-search-serper`, `@coridis/web-search-multi` (fan-out 组合层), `@coridis/web-search-policy` (路由层), `@coridis/web-fetch-deepseek`, `@coridis/web-fetch-tavily`, `@coridis/web-fetch-http`, `@coridis/web-fetch-multi` (fan-out 组合层), `@coridis/web-fetch-policy` (路由层) | `@coridis/tool-web` |
 | Agent | `@coridis/agent` (`ctx.agents`) | `@coridis/agent-loop` (factory) | CLI / `@coridis/headless` |
 | Session | `@coridis/session` (`ctx.sessions`) | in-memory event store | loop, tools, headless |
 
@@ -24,6 +24,19 @@ one concern, but Definition and Provider normally live separately so they can ev
 seam's `searchWith(providerId, request)` for each configured backend and merges
 the sources. It imports no provider package, keeping providers siblings.
 Selecting it (`searchProvider: multi`) is config, not a provider chain.
+
+`@coridis/web-search-policy` is the routing layer: with `searchProvider: policy`,
+`WebRuntime.search()` delegates to `ctx.searchPolicy`, which classifies the
+query, scores the configured backends from persisted statistics, and calls the
+chosen one through `web.searchWith()`. It imports no provider package.
+
+`@coridis/web-fetch-multi` and `@coridis/web-fetch-policy` mirror that structure
+for fetch: with `fetchProvider: policy`, `WebRuntime.fetch()` delegates to
+`ctx.fetchPolicy`, which classifies the target URL, scores the extractors, and
+calls one through `web.fetchWith()`. Memory is `fetch-policy.json` next to the
+search policy file.
+
+The tool registry is a Definition plus a contribution mechanism: `@coridis/tool-fs` and
 `@coridis/tool-web` are not "providers" of `ctx.tools`; they contribute definitions to it. The
 providers they use are `ctx.fs` and `ctx.web`.
 

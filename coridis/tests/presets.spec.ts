@@ -17,15 +17,18 @@ describe('shipped presets', () => {
       '@coridis/web-search-tavily',
       '@coridis/web-search-serper',
       '@coridis/web-search-multi',
+      '@coridis/web-search-policy',
       '@coridis/web-fetch-deepseek',
       '@coridis/web-fetch-tavily',
+      '@coridis/web-fetch-multi',
+      '@coridis/web-fetch-policy',
       '@coridis/tool-web',
     ])
     expect(manifest.updates).toEqual([{
       id: 'web',
       config: {
-        searchProvider: 'multi',
-        fetchProvider: 'tavily',
+        searchProvider: 'policy',
+        fetchProvider: 'policy',
       },
     }])
   })

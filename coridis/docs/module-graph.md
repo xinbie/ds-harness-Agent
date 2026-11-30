@@ -50,9 +50,12 @@ graph TD
   search[web/web-search-tavily] --> web
   searchserper[web/web-search-serper] --> web
   searchmulti[web/web-search-multi] --> web
+  searchpolicy[web/web-search-policy] --> web
   fetch[web/web-fetch-http] --> web
   fetchdeepseek[web/web-fetch-deepseek] --> web
   fetchtavily[web/web-fetch-tavily] --> web
+  fetchmulti[web/web-fetch-multi] --> web
+  fetchpolicy[web/web-fetch-policy] --> web
 
   llmdeepseek[llm/llm-deepseek] --> llm
 ```
@@ -78,3 +81,7 @@ config. No bundle imports the packages it mounts; composition happens through
 A preset (`presets/<id>.yml`) is applied after the bundles and before user patch files. It
 mounts optional rows such as `@coridis/web-search-deepseek` and `@coridis/tool-web`; therefore
 `web_search` and `web_fetch` exist only when the selected preset includes them.
+`web-search-policy` and `web-fetch-policy` additionally route through the seam at
+runtime (`searchWith` / `fetchWith`) and persist statistics to `.dsh/`; the
+`-multi` providers fan out the same way. All four are composition layers, not
+import edges to another provider.

@@ -28,9 +28,12 @@
     "@coridis/tui-theme": "*",
     "@coridis/tool-web": "*",
     "@coridis/web-fetch-deepseek": "*",
+    "@coridis/web-fetch-multi": "*",
+    "@coridis/web-fetch-policy": "*",
     "@coridis/web-fetch-tavily": "*",
     "@coridis/web-search-deepseek": "*",
     "@coridis/web-search-multi": "*",
+    "@coridis/web-search-policy": "*",
     "@coridis/web-search-serper": "*",
     "@coridis/web-search-tavily": "*"
   },

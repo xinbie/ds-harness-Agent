@@ -53,11 +53,14 @@ apps/cli ──> app-boot ──> profile: base ──> headless
                          ├─ web-search-tavily  ── web
                          ├─ web-search-serper  ── web
                          ├─ web-search-multi   ── web (fans out to the three above)
+                         ├─ web-search-policy  ── web (picks one backend per query)
                          ├─ web-fetch-deepseek ── web
                          ├─ web-fetch-tavily  ── web
+                         ├─ web-fetch-multi   ── web (parallel extract, best result wins)
+                         ├─ web-fetch-policy  ── web (picks one extractor per URL class)
                          ├─ tool-web           ── web / tools
-                         ├─ update web.searchProvider = multi | deepseek | tavily | serper
-                         └─ update web.fetchProvider  = deepseek | http | tavily
+                         ├─ update web.searchProvider = policy | multi | deepseek | tavily | serper
+                         └─ update web.fetchProvider  = policy | multi | deepseek | http | tavily
 
 apps/tui ──> app-boot ──> profile: base ──> tui (ctx.tuiRun) ──> terminal loop
 ```
@@ -114,9 +117,12 @@ coridis/
 | `@coridis/web-search-tavily` | Service Provider | registers on `ctx.web` |
 | `@coridis/web-search-serper` | Service Provider | registers on `ctx.web` |
 | `@coridis/web-search-multi` | Service Provider (fan-out) | merges several backends via `ctx.web.searchWith` |
+| `@coridis/web-search-policy` | Service Provider (routing) | chooses a backend per query class; memory in `.dsh/` |
 | `@coridis/web-fetch-http` | Service Provider | registers on `ctx.web` (always mounted) |
 | `@coridis/web-fetch-deepseek` | Service Provider | registers on `ctx.web` (default, via preset) |
 | `@coridis/web-fetch-tavily` | Service Provider | registers on `ctx.web` |
+| `@coridis/web-fetch-multi` | Service Provider (fan-out) | parallel extract, keeps the richest result |
+| `@coridis/web-fetch-policy` | Service Provider (routing) | picks an extractor per URL class; memory in `.dsh/` |
 | `@coridis/tool-web` | Consumer | registers `web_search`, `web_fetch` |
 | `@coridis/app-boot` | boot | profile/bundle/preset composition |
 | `@coridis/base` | bundle | first patch layer |
@@ -173,9 +179,13 @@ npm run coridis -- --profile headless "..."            # select a profile from p
 ./dsh --preset minimal                                 # TUI without web tools
 ```
 
+`./dsh` also exports `CORIDIS_DATA_DIR=<repo>/.dsh` for the routing memory
+(`search-policy.json` and `fetch-policy.json`, gitignored, copy them with the project to keep
+routing stats).
+
 The CLI reads `DEEPSEEK_API_KEY` for the model and the DeepSeek web backends. `standard`
-mounts both search providers and both fetch providers, then selects one per capability through
-`updates.web.config.searchProvider` / `fetchProvider` in
+mounts three search providers plus the fan-out and routing layers, and three fetch providers
+plus their fan-out and routing layers, then selects one per capability through `updates.web.config.searchProvider` / `fetchProvider` in
 [`presets/standard.yml`](presets/standard.yml); edit those values to switch backends without
 changing the command. `--preset tavily` is a Tavily-only alternative, and `--preset minimal`
 mounts no web tools. Relative `read` paths resolve against the directory where the CLI runs.
@@ -204,6 +214,7 @@ turn (`tests/cordis.spec.ts`).
 - [High-concurrency continuous crawler tutorial (Chinese)](docs/cookbook/continuous-crawler.md)
 - [web-search design: DeepSeek Search and multiple providers (Chinese)](docs/web-search-design.md)
 - [web-search multi-backend and dynamic priority design (Chinese)](docs/web-search-backends-policy.md)
+- [web-fetch multi-backend and dynamic routing design (Chinese)](docs/web-fetch-backends-policy.md)
 - [Agent guide](AGENTS.md)
 
 ## License

@@ -20,10 +20,37 @@ export * from './types.ts'
 
 /** Web access service configuration. */
 export interface Config {
-  /** Provider id used for search; required when several are registered. */
+  /**
+   * Provider id used for search; required when several are registered.
+   * The special value `policy` delegates to `ctx.searchPolicy` when a
+   * routing policy is mounted.
+   */
   readonly searchProvider?: string
-  /** Provider id used for fetch; required when several are registered. */
+  /**
+   * Provider id used for fetch; required when several are registered.
+   * The special value `policy` delegates to `ctx.fetchPolicy` when a fetch
+   * routing policy is mounted.
+   */
   readonly fetchProvider?: string
+}
+
+/**
+ * Search routing policy contract. A policy provider decides which registered
+ * backend serves each search; `@coridis/web-search-policy` implements it.
+ */
+export interface WebSearchPolicy {
+  search(request: WebSearchRequest): Promise<WebSearchResult>
+  /** Diagnostic view of per-class, per-provider scores. */
+  snapshot(): unknown
+}
+
+/**
+ * Fetch routing policy contract. `@coridis/web-fetch-policy` implements it.
+ */
+export interface WebFetchPolicy {
+  fetch(request: WebFetchRequest): Promise<WebFetchResult>
+  /** Diagnostic view of per-class, per-provider scores. */
+  snapshot(): unknown
 }
 
 /** Web access service; registered as `ctx.web`. */
@@ -47,6 +74,16 @@ export class WebRuntime extends Service {
 
   /** Select a search provider and execute one search. */
   async search(request: WebSearchRequest): Promise<WebSearchResult> {
+    if (this.config.searchProvider === 'policy') {
+      const policy = this.ctx.searchPolicy
+      if (policy === undefined) {
+        throw new WebError(
+          'WEB_PROVIDER_CONFIGURED_MISSING',
+          'searchProvider "policy" is configured but no search policy is mounted',
+        )
+      }
+      return policy.search(request)
+    }
     return this.select(this.searchProviders, this.config.searchProvider, 'search').search(request)
   }
 
@@ -68,7 +105,33 @@ export class WebRuntime extends Service {
 
   /** Select a fetch provider and execute one fetch. */
   async fetch(request: WebFetchRequest): Promise<WebFetchResult> {
+    if (this.config.fetchProvider === 'policy') {
+      const policy = this.ctx.fetchPolicy
+      if (policy === undefined) {
+        throw new WebError(
+          'WEB_PROVIDER_CONFIGURED_MISSING',
+          'fetchProvider "policy" is configured but no fetch policy is mounted',
+        )
+      }
+      return policy.fetch(request)
+    }
     return this.select(this.fetchProviders, this.config.fetchProvider, 'fetch').fetch(request)
+  }
+
+  /**
+   * Call one fetch provider by id, bypassing the configured selection. This
+   * is the seam access used by routing/composition layers such as
+   * `@coridis/web-fetch-multi` and `@coridis/web-fetch-policy`.
+   */
+  async fetchWith(providerId: string, request: WebFetchRequest): Promise<WebFetchResult> {
+    const provider = this.fetchProviders.get(providerId)
+    if (provider === undefined) {
+      throw new WebError(
+        'WEB_PROVIDER_CONFIGURED_MISSING',
+        `web fetch provider "${providerId}" is not registered`,
+      )
+    }
+    return provider.fetch(request)
   }
 
   /** Registered provider ids, for diagnostics. */
@@ -133,6 +196,10 @@ export class WebRuntime extends Service {
 declare module '@deepseek-ai/cordis' {
   interface Context {
     web: WebRuntime
+    /** Present only while a search routing policy plugin is mounted. */
+    searchPolicy?: WebSearchPolicy
+    /** Present only while a fetch routing policy plugin is mounted. */
+    fetchPolicy?: WebFetchPolicy
   }
 }
 

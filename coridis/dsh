@@ -11,6 +11,11 @@ if [[ -f "$ROOT/.local/activate.sh" ]]; then
   . "$ROOT/.local/activate.sh"
 fi
 
+# Durable runtime memory (search policy statistics) lives beside the launcher
+# and travels with the project; apps launched without dsh fall back to
+# ./.coridis-home.
+export CORIDIS_DATA_DIR="${CORIDIS_DATA_DIR:-$ROOT/.dsh}"
+
 if ! command -v node >/dev/null 2>&1; then
   echo "dsh: node not found; expected the project toolchain in $ROOT/.local" >&2
   exit 127

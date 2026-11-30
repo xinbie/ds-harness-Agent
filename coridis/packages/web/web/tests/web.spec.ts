@@ -139,6 +139,64 @@ describe('WebRuntime', () => {
     })
   })
 
+  it('delegates to the mounted search policy and fails clearly without one', async () => {
+    const ctx = new Context()
+    await ctx.plugin(WebRuntime, { searchProvider: 'policy' })
+
+    await expect(ctx.web.search({ query: 'q' })).rejects.toMatchObject({
+      code: 'WEB_PROVIDER_CONFIGURED_MISSING',
+      message: 'searchProvider "policy" is configured but no search policy is mounted',
+    })
+
+    ctx.provide('searchPolicy', {
+      async search() {
+        return { sources: [{ title: 'Policy', url: 'https://example.com/policy' }] }
+      },
+      snapshot: () => ({}),
+    })
+    expect(await ctx.web.search({ query: 'q' })).toEqual({
+      sources: [{ title: 'Policy', url: 'https://example.com/policy' }],
+    })
+  })
+
+  it('calls a fetch provider by id through fetchWith', async () => {
+    const web = await mount()
+    web.registerFetchProvider(fetchProvider)
+    web.registerFetchProvider({
+      id: 'second-fetch',
+      async fetch(request) {
+        return { url: request.url, text: 'second body' }
+      },
+    })
+
+    expect((await web.fetchWith('second-fetch', { url: 'https://example.com' })).text)
+      .toBe('second body')
+    await expect(web.fetchWith('missing', { url: 'https://example.com' })).rejects.toMatchObject({
+      code: 'WEB_PROVIDER_CONFIGURED_MISSING',
+    })
+  })
+
+  it('delegates fetches to the mounted fetch policy and fails clearly without one', async () => {
+    const ctx = new Context()
+    await ctx.plugin(WebRuntime, { fetchProvider: 'policy' })
+
+    await expect(ctx.web.fetch({ url: 'https://example.com' })).rejects.toMatchObject({
+      code: 'WEB_PROVIDER_CONFIGURED_MISSING',
+      message: 'fetchProvider "policy" is configured but no fetch policy is mounted',
+    })
+
+    ctx.provide('fetchPolicy', {
+      async fetch(request) {
+        return { url: request.url, text: 'Policy body' }
+      },
+      snapshot: () => ({}),
+    })
+    expect(await ctx.web.fetch({ url: 'https://example.com' })).toEqual({
+      url: 'https://example.com',
+      text: 'Policy body',
+    })
+  })
+
   it('unregisters providers through their disposers', async () => {
     const web = await mount()
     const dispose = web.registerSearchProvider(searchProvider)

@@ -84,6 +84,12 @@ score = base + 2*hit/den - 1.5*empty/den - 2*errors/den
 选择算法也一致：冷却过滤 → 冷启动（任一候选衰减样本 < 3）均匀 → `exploration<=0` 取最高分
 → 否则 softmax 抽样（默认 0.15）。
 
+**失败回退（fetch 特有）**：与 search 的「显式失败」不同，单页抓取换后端成本低，因此
+fetch policy 支持有界回退 `fallbacks`（默认 1）：选中的提取器失败时，先记录错误样本，再从
+剩余候选中重新选择（不重复已试后端、不重复计重抓惩罚），最多多试 `fallbacks` 次；全部失败
+才抛出最后一次错误。这样单个提取器拒绝某站点（例如 Tavily `Failed to fetch url`）不会让
+`web_fetch` 直接失败。
+
 ## 3. 包结构
 
 ```text
@@ -106,7 +112,9 @@ packages/web/web-fetch-policy/
 
 seam 扩展（`packages/web/web/src/index.ts`）：`fetchWith(providerId, request)`、
 `WebFetchPolicy`、`ctx.fetchPolicy?`，以及 `fetchProvider: 'policy'` 委托（未挂载时报
-`WEB_PROVIDER_CONFIGURED_MISSING`）。
+`WEB_PROVIDER_CONFIGURED_MISSING`）。`fetchPolicy` 是可选服务，运行时通过
+`ctx.reflect.get('fetchPolicy')` 读取（属性读取会被 cordis 的 inject 规则拦截），
+与 search 侧 `ctx.reflect.get('searchPolicy')` 一致。
 
 ## 4. 组装与配置
 
@@ -149,8 +157,9 @@ updates:
 
 测试（全部离线）：`web.spec.ts` 覆盖 `fetchWith` 与 policy 委托；`fetch-multi.spec.ts`
 覆盖扇出、选优、部分失败、全失败聚合、自引用校验；`fetch-policy/tests/*` 覆盖 URL 分类、
-冷启动/择优/空正文半罚/429 冷却与恢复/类别隔离/重抓惩罚/衰减/探索、store 往返与损坏兜底、
-插件路由与 dispose 落盘；`tests/presets.spec.ts` 覆盖 standard 组装。
+冷启动/择优/空正文半罚/429 冷却与恢复/类别隔离/重抓惩罚/衰减/探索、失败回退与
+`fallbacks: 0`、store 往返与损坏兜底、插件路由与 dispose 落盘；`tests/presets.spec.ts`
+覆盖 standard 组装。
 
 结果：`npm run typecheck`、`npm test`（50 文件 / 294 测试通过）、`npm run build` 通过。
 boot 冒烟（standard preset，`CORIDIS_DATA_DIR` 指向临时目录）：

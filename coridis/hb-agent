@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# harness-bench agent adapter.
+#
+# The Runner starts this executable from the task's temporary working
+# directory with exactly six arguments:
+#   hb-agent --baseurl <model-url> --key <credential> prompt "<full prompt>"
+#
+# IMPORTANT: the working directory must stay untouched — the bench tools are
+# confined to the current directory and all artifacts/traces are written here.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ -f "$ROOT/.local/activate.sh" ]]; then
+  # shellcheck source=/dev/null
+  . "$ROOT/.local/activate.sh"
+fi
+
+BIN="$ROOT/apps/bench/lib/bin.js"
+if [[ ! -f "$BIN" ]]; then
+  if ! command -v npm >/dev/null 2>&1; then
+    echo "hb-agent: apps/bench is not built and npm is unavailable" >&2
+    exit 127
+  fi
+  (cd "$ROOT" && npm run build >/dev/null)
+fi
+
+exec node "$BIN" "$@"

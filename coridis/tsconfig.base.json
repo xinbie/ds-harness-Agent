@@ -48,6 +48,15 @@
       "@coridis/llm-deepseek": [
         "./packages/llm/llm-deepseek/src/index.ts"
       ],
+      "@coridis/llm-openai": [
+        "./packages/llm/llm-openai/src/index.ts"
+      ],
+      "@coridis/llm-anthropic": [
+        "./packages/llm/llm-anthropic/src/index.ts"
+      ],
+      "@coridis/llm-gemini": [
+        "./packages/llm/llm-gemini/src/index.ts"
+      ],
       "@coridis/fs": [
         "./packages/fs/fs/src/index.ts"
       ],
@@ -84,6 +93,9 @@
       "@coridis/web-fetch-tavily": [
         "./packages/web/web-fetch-tavily/src/index.ts"
       ],
+      "@coridis/web-fetch-firecrawl": [
+        "./packages/web/web-fetch-firecrawl/src/index.ts"
+      ],
       "@coridis/web-fetch-multi": [
         "./packages/web/web-fetch-multi/src/index.ts"
       ],
@@ -92,6 +104,12 @@
       ],
       "@coridis/tool-web": [
         "./packages/web/tool-web/src/index.ts"
+      ],
+      "@coridis/tool-ocr": [
+        "./packages/web/tool-ocr/src/index.ts"
+      ],
+      "@coridis/tool-vision": [
+        "./packages/web/tool-vision/src/index.ts"
       ],
       "@coridis/app-boot": [
         "./packages/boot/app-boot/src/index.ts"

@@ -33,18 +33,18 @@
     "@deepseek-ai/cordis": "~4.0.6-alpha.1"
   },
   "dependencies": {
-    "@deepseek-ai/cordis-plugin-timer": "~1.1.8-alpha.1",
-    "@coridis/session": "*",
-    "@coridis/llm": "*",
-    "@coridis/llm-deepseek": "*",
-    "@coridis/system-prompt": "*",
-    "@coridis/tools": "*",
+    "@coridis/agent": "*",
+    "@coridis/agent-loop": "*",
     "@coridis/fs": "*",
     "@coridis/fs-local": "*",
+    "@coridis/llm": "*",
+    "@coridis/llm-deepseek": "*",
+    "@coridis/session": "*",
+    "@coridis/system-prompt": "*",
     "@coridis/tool-fs": "*",
+    "@coridis/tools": "*",
     "@coridis/web": "*",
     "@coridis/web-fetch-http": "*",
-    "@coridis/agent": "*",
-    "@coridis/agent-loop": "*"
+    "@deepseek-ai/cordis-plugin-timer": "~1.1.8-alpha.1"
   }
 }

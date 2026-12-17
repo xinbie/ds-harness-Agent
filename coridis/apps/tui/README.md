@@ -91,8 +91,9 @@ remains a Tavily-only alternative.
 | `Enter` | submit |
 | `Shift+Enter` / `Ctrl+J` | newline (Shift+Enter needs terminal support) |
 | `?` | toggle help when the prompt is empty; insert `?` otherwise |
-| `Ctrl+C` | cancel (currently reports unsupported) / quit when idle |
+| `Ctrl+C` | stop the running turn / quit when idle |
 | Mouse wheel | scroll transcript up/down; footer shows the offset |
+| Click `[ Stop ]` | stop the running turn |
 | `Ctrl+L` | clear transcript |
 | `Ctrl+G` | toggle help |
 | `Ctrl+D` | quit |

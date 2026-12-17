@@ -18,7 +18,9 @@ The fetch analogue of `@coridis/web-search-policy`. With
 
 Rate-limited extractors cool down (default 30s). Re-fetching the same URL
 within `reFetchMs` counts as an invalid extraction for the extractor that
-served the previous attempt.
+served the previous attempt. A failed attempt is recorded, then the policy
+tries the next eligible extractor (`fallbacks`, default 1) so one flaky
+extractor does not fail the whole `web_fetch` call.
 
 ## Memory
 
@@ -37,6 +39,7 @@ debounced and atomic.
 | `cooldownMs` | `30000` | Rate-limit cooldown |
 | `burstMs` | `5000` | Window for the quick-hit bonus |
 | `reFetchMs` | `120000` | Window for re-fetch detection |
+| `fallbacks` | `1` | Extra extractors tried when the chosen one fails |
 | `weights` | none | Initial score bonus per provider id |
 | `persist` | `true` | Write the memory file |
 | `storePath` | env-based | Explicit memory file path |

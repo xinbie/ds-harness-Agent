@@ -5,6 +5,25 @@ id: standard
 name: Standard
 description: Filesystem read plus web_search and web_fetch with selectable backends.
 plugins:
+  # Model vendors beyond the base DeepSeek adapter. `--model <id>` selects one.
+  - id: llm-openai
+    name: '@coridis/llm-openai'
+    config:
+      model: gpt-4o
+      apiKeyEnv: OPENAI_API_KEY
+
+  - id: llm-anthropic
+    name: '@coridis/llm-anthropic'
+    config:
+      model: claude-sonnet-5-5
+      apiKeyEnv: ANTHROPIC_API_KEY
+
+  - id: llm-gemini
+    name: '@coridis/llm-gemini'
+    config:
+      model: gemini-2.5-pro
+      apiKeyEnv: GEMINI_API_KEY
+
   - id: web-search-deepseek
     name: '@coridis/web-search-deepseek'
     config:
@@ -50,6 +69,13 @@ plugins:
     config:
       apiKeyEnv: TAVILY_API_KEY
 
+  - id: web-fetch-firecrawl
+    name: '@coridis/web-fetch-firecrawl'
+    config:
+      apiKeyEnv: FIRECRAWL_API_KEY
+      timeoutMs: 60000
+      maxRetries: 1
+
   - id: web-fetch-multi
     name: '@coridis/web-fetch-multi'
     config:
@@ -61,13 +87,51 @@ plugins:
     config:
       candidates: [deepseek, tavily, http]
       exploration: 0.15
+      fallbacks: 1
       persist: true
+      # Known anti-bot sites go straight to firecrawl; any other page that
+      # fails or returns an anti-bot shell also escalates to firecrawl.
+      escalateTo: firecrawl
+      # Anti-bot sites go straight to firecrawl; everything else keeps using
+      # the normal dynamic routing (firecrawl is not a default candidate).
+      preferred:
+        - host: bilibili.com
+          provider: firecrawl
+        - host: b23.tv
+          provider: firecrawl
+        - host: douyin.com
+          provider: firecrawl
+        - host: iesdouyin.com
+          provider: firecrawl
 
   - id: tool-web
     name: '@coridis/tool-web'
     config:
       search: true
       fetch: true
+
+  # Local OCR: no API key, no network. Use for screenshots, scanned PDFs,
+  # and text extraction from papers.
+  - id: tool-ocr
+    name: '@coridis/tool-ocr'
+    config:
+      lang: chi_sim+eng
+      dpi: 200
+      maxPages: 20
+
+  # Vision is a tool, not a message-block extension: the main model stays
+  # text-only and receives the vision model's answer as tool output.
+  - id: tool-vision
+    name: '@coridis/tool-vision'
+    config:
+      provider: openai
+      model: gpt-4o
+      apiKeyEnv: OPENAI_API_KEY
+      maxBytes: 5242880
+      timeoutMs: 60000
+      # Works without a vision key: saves images under $CORIDIS_DATA_DIR/artifacts.
+      download: true
+      downloadMaxBytes: 10485760
 
 updates:
   - id: web

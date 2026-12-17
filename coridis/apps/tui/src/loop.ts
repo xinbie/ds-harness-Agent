@@ -8,7 +8,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { TuiRun } from '@coridis/tui'
-import { composerLineCount, maxTranscriptScroll } from '@coridis/tui-components'
+import { composerLineCount, maxTranscriptScroll, stopButtonRect } from '@coridis/tui-components'
 import { InputParser, Renderer, SYNC_END, SYNC_START } from '@coridis/tui-render'
 import type { Key } from '@coridis/tui-render'
 import { agentStatusAction } from './bindings/agent-events.ts'
@@ -52,7 +52,7 @@ export async function runLoop(options: RunLoopOptions): Promise<void> {
     const size = terminal.size
     const composerLines = composerLineCount(
       state.composer.value,
-      Math.max(1, size.width - 4),
+      Math.max(1, size.width - 6),
       state.composer.cursor,
     )
     const layout = computeChrome(size.width, size.height, composerLines)
@@ -63,6 +63,16 @@ export async function runLoop(options: RunLoopOptions): Promise<void> {
       state.running,
       state.unicode,
     )
+  }
+
+  const cancelRun = (): void => {
+    if (!state.running) return
+    run.agent.cancel?.()
+    state = reduce(state, {
+      type: 'entry',
+      entries: [{ role: 'system', text: 'cancelled by user' }],
+    })
+    render()
   }
 
   const handle = (key: Key): void => {
@@ -90,6 +100,21 @@ export async function runLoop(options: RunLoopOptions): Promise<void> {
         state = reduce(state, { type: 'scroll', delta: action.delta, max: maxScroll() })
         render()
         return
+      case 'click': {
+        const size = terminal.size
+        const composerLines = composerLineCount(
+          state.composer.value,
+          Math.max(1, size.width - 6),
+          state.composer.cursor,
+        )
+        const layout = computeChrome(size.width, size.height, composerLines)
+        const button = stopButtonRect(layout.composer)
+        const inside = action.x >= button.x
+          && action.x < button.x + button.width
+          && action.y === button.y
+        if (inside) cancelRun()
+        return
+      }
       case 'submit': {
         const text = state.composer.value.trim()
         if (text === '') return
@@ -118,11 +143,7 @@ export async function runLoop(options: RunLoopOptions): Promise<void> {
           return
         }
         if (state.running) {
-          state = reduce(state, {
-            type: 'error',
-            message: 'cancellation is not available yet; wait for the turn or press Ctrl+D',
-          })
-          render()
+          cancelRun()
           return
         }
         requestQuit?.()

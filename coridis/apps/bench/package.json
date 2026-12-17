@@ -1,0 +1,42 @@
+{
+  "name": "@coridis/bench",
+  "description": "Headless agent adapter for the harness-bench Runner protocol",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "coridis-bench": "lib/bin.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/*.js",
+    "lib/types/*.d.ts"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.0.6-alpha.1"
+  },
+  "dependencies": {
+    "@coridis/agent": "*",
+    "@coridis/agent-loop": "*",
+    "@coridis/llm": "*",
+    "@coridis/session": "*",
+    "@coridis/system-prompt": "*",
+    "@coridis/tools": "*",
+    "@coridis/web": "*",
+    "@coridis/web-fetch-firecrawl": "*",
+    "@coridis/web-fetch-http": "*",
+    "@coridis/web-search-deepseek": "*",
+    "@coridis/web-search-multi": "*",
+    "@coridis/web-search-serper": "*",
+    "@coridis/web-search-tavily": "*"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.0.6-alpha.1"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

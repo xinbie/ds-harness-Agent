@@ -85,7 +85,7 @@ class LoopAgent implements Agent {
   private error: Error | undefined
   private readonly inbox: string[] = []
   private readonly idleWaiters: (() => void)[] = []
-  private readonly abortController = new AbortController()
+  private abortController = new AbortController()
   private running = false
   private disposed = false
 
@@ -111,6 +111,12 @@ class LoopAgent implements Agent {
 
   get lastError(): Error | undefined {
     return this.error
+  }
+
+  cancel(): void {
+    if (this.disposed) return
+    if (this.status !== 'running') return
+    this.abortController.abort()
   }
 
   async dispose(): Promise<void> {
@@ -147,6 +153,9 @@ class LoopAgent implements Agent {
           async () => this.inbox.splice(0),
         )
         if (messages.length === 0) continue
+        // A cancelled turn aborted the current controller; later turns need
+        // a fresh one.
+        if (this.abortController.signal.aborted) this.abortController = new AbortController()
         await this.runTurn(messages)
       }
     } catch (error) {
@@ -289,16 +298,21 @@ class LoopAgent implements Agent {
       }
     } catch (error) {
       const normalized = toError(error)
-      this.error = normalized
-      status = this.signal.aborted ? 'aborted' : 'error'
       if (openStep !== undefined) {
         this.session.append({ type: 'step/end', data: { turnId, step: openStep, reason: 'error' } })
         openStep = undefined
       }
-      this.session.append({
-        type: 'run/error',
-        data: { message: normalized.message, stack: normalized.stack ?? '' },
-      })
+      if (this.signal.aborted) {
+        // User cancellation is not a failure: no error surface, no lastError.
+        status = 'aborted'
+      } else {
+        this.error = normalized
+        status = 'error'
+        this.session.append({
+          type: 'run/error',
+          data: { message: normalized.message, stack: normalized.stack ?? '' },
+        })
+      }
     } finally {
       this.session.append({ type: 'turn/end', data: { turnId, status } })
     }

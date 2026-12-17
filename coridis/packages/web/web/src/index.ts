@@ -75,7 +75,10 @@ export class WebRuntime extends Service {
   /** Select a search provider and execute one search. */
   async search(request: WebSearchRequest): Promise<WebSearchResult> {
     if (this.config.searchProvider === 'policy') {
-      const policy = this.ctx.searchPolicy
+      // Optional service: read through reflect so a caller fiber that did not
+      // inject `searchPolicy` (for example a scoped tool execution) does not
+      // trip cordis' "cannot get property without inject" guard.
+      const policy = this.ctx.reflect.get('searchPolicy') as WebSearchPolicy | undefined
       if (policy === undefined) {
         throw new WebError(
           'WEB_PROVIDER_CONFIGURED_MISSING',
@@ -106,7 +109,7 @@ export class WebRuntime extends Service {
   /** Select a fetch provider and execute one fetch. */
   async fetch(request: WebFetchRequest): Promise<WebFetchResult> {
     if (this.config.fetchProvider === 'policy') {
-      const policy = this.ctx.fetchPolicy
+      const policy = this.ctx.reflect.get('fetchPolicy') as WebFetchPolicy | undefined
       if (policy === undefined) {
         throw new WebError(
           'WEB_PROVIDER_CONFIGURED_MISSING',

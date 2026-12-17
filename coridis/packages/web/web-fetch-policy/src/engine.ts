@@ -39,6 +39,12 @@ export type RecordOutcome =
   | { readonly kind: 'result'; readonly result: WebFetchResult; readonly latencyMs: number }
   | { readonly kind: 'error'; readonly error: unknown; readonly latencyMs: number }
 
+/** One site rule: requests to this host (or its subdomains) use `provider`. */
+export interface PreferredRule {
+  readonly host: string
+  readonly provider: string
+}
+
 /** Engine configuration with defaults resolved. */
 export interface EngineConfig {
   readonly candidates: readonly string[]
@@ -48,6 +54,8 @@ export interface EngineConfig {
   readonly burstMs: number
   readonly reFetchMs: number
   readonly weights?: Readonly<Record<string, number>>
+  /** Host rules that bypass scoring, e.g. anti-bot sites → firecrawl. */
+  readonly preferred?: readonly PreferredRule[]
 }
 
 /** Injectable clock and randomness. */
@@ -63,9 +71,15 @@ export interface Choice {
   readonly scores: Readonly<Record<string, number>>
 }
 
+/** Options for one routing decision. */
+export interface ChooseOptions {
+  /** Skip the re-fetch penalty (used when retrying after a failed attempt). */
+  readonly skipReFetchPenalty?: boolean
+}
+
 /** The pure engine surface used by the plugin and the tests. */
 export interface FetchPolicyEngine {
-  choose(url: string, available: readonly string[]): Choice
+  choose(url: string, available: readonly string[], options?: ChooseOptions): Choice
   record(cls: UrlClass, providerId: string, outcome: RecordOutcome): void
   snapshot(): FetchPolicySnapshot
   stats(): Record<string, Record<string, ProviderStats>>
@@ -159,21 +173,36 @@ export function createEngine(config: EngineConfig, deps: EngineDeps): FetchPolic
   }
 
   return {
-    choose(url, available) {
+    choose(url, available, options = {}) {
       const now = deps.now()
       const cls = classifyUrl(url)
+
+      const fingerprint = urlFingerprint(url)
+      const previous = recent.get(fingerprint)
+      if (
+        options.skipReFetchPenalty !== true
+        && previous !== undefined
+        && now - previous.ts <= config.reFetchMs
+      ) {
+        recordReFetch(previous.cls, previous.providerId)
+      }
+
       const candidates = config.candidates.filter(id => available.includes(id))
+      const ruleProvider = preferredFor(config.preferred, url, available)
+      if (ruleProvider !== undefined && !isCooling(statsOf(cls, ruleProvider), now)) {
+        const scores: Record<string, number> = {
+          [ruleProvider]: scoreOf(statsOf(cls, ruleProvider), now, ruleProvider),
+        }
+        recent.set(fingerprint, { cls, providerId: ruleProvider, ts: now })
+        pruneRecent(recent, now, config.reFetchMs)
+        return { providerId: ruleProvider, cls, scores }
+      }
+
       if (candidates.length === 0) {
         throw new WebError(
           'WEB_PROVIDER_UNAVAILABLE',
           `no configured fetch backend is registered (${config.candidates.join(', ')})`,
         )
-      }
-
-      const fingerprint = urlFingerprint(url)
-      const previous = recent.get(fingerprint)
-      if (previous !== undefined && now - previous.ts <= config.reFetchMs) {
-        recordReFetch(previous.cls, previous.providerId)
       }
 
       const notCooling = candidates.filter(id => !isCooling(statsOf(cls, id), now))
@@ -257,6 +286,28 @@ export function createEngine(config: EngineConfig, deps: EngineDeps): FetchPolic
       }
     },
   }
+}
+
+/** First matching host rule whose provider is currently registered. */
+function preferredFor(
+  rules: readonly PreferredRule[] | undefined,
+  url: string,
+  available: readonly string[],
+): string | undefined {
+  if (rules === undefined || rules.length === 0) return undefined
+  let host: string
+  try {
+    host = new URL(url).hostname.toLowerCase()
+  } catch {
+    return undefined
+  }
+  for (const rule of rules) {
+    const target = rule.host.toLowerCase().replace(/^\./, '')
+    if (target === '') continue
+    if (host !== target && !host.endsWith(`.${target}`)) continue
+    if (available.includes(rule.provider)) return rule.provider
+  }
+  return undefined
 }
 
 function argmax(pool: readonly string[], scores: Readonly<Record<string, number>>): string {

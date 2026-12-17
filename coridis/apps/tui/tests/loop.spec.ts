@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Agent } from '@coridis/agent'
 import type { TuiRun } from '@coridis/tui'
 import { runLoop } from '../src/loop.ts'
+import { computeChrome } from '../src/views/chrome.ts'
+import { stopButtonRect } from '@coridis/tui-components'
 import { initialState } from '../src/model/app-state.ts'
 import type { Terminal, TerminalSize } from '../src/terminal.ts'
 
@@ -28,13 +30,17 @@ function plain(text: string): string {
   return text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
 }
 
-function fakeRun(submit: (task: string) => Promise<void>): TuiRun {
+function fakeRun(
+  submit: (task: string) => Promise<void>,
+  onCancel: () => void = () => {},
+): TuiRun {
   const agent: Agent = {
     id: 'agent-1',
     sessionId: 'session-1',
     status: 'idle',
     followup: () => {},
     whenIdle: async () => {},
+    cancel: onCancel,
     lastError: undefined,
   }
   return {
@@ -95,10 +101,14 @@ describe('terminal loop', () => {
     await loop
   })
 
-  it('shows an error instead of quitting when Ctrl+C is pressed mid-turn', async () => {
+  it('stops the running turn when Ctrl+C is pressed', async () => {
     const terminal = new FakeTerminal()
     let finish: (() => void) | undefined
-    const run = fakeRun(() => new Promise<void>(resolve => { finish = resolve }))
+    const cancelled = vi.fn()
+    const run = fakeRun(
+      () => new Promise<void>(resolve => { finish = resolve }),
+      cancelled,
+    )
     const loop = runLoop({
       ctx: new Context(),
       run,
@@ -110,7 +120,40 @@ describe('terminal loop', () => {
     await Promise.resolve()
     terminal.emit('\x03')
     await Promise.resolve()
-    expect(terminal.output).toContain('cancellation is not available yet')
+    expect(cancelled).toHaveBeenCalledTimes(1)
+    expect(plain(terminal.output)).toContain('cancelled by user')
+
+    finish?.()
+    terminal.emit('\x04')
+    await loop
+  })
+
+  it('stops the running turn when the Stop button is clicked', async () => {
+    const terminal = new FakeTerminal()
+    let finish: (() => void) | undefined
+    const cancelled = vi.fn()
+    const run = fakeRun(
+      () => new Promise<void>(resolve => { finish = resolve }),
+      cancelled,
+    )
+    const loop = runLoop({
+      ctx: new Context(),
+      run,
+      terminal: terminal as unknown as Terminal,
+      state: initialState({ workspace: '/w', model: 'm', colorMode: 'mono' }),
+    })
+
+    terminal.emit('task\r')
+    await Promise.resolve()
+
+    const layout = computeChrome(terminal.size.width, terminal.size.height, 1)
+    const button = stopButtonRect(layout.composer)
+    const x = button.x + 2
+    const y = button.y + 1
+    terminal.emit(`\x1b[<0;${x};${y}M`)
+    await Promise.resolve()
+    expect(cancelled).toHaveBeenCalledTimes(1)
+    expect(plain(terminal.output)).toContain('cancelled by user')
 
     finish?.()
     terminal.emit('\x04')

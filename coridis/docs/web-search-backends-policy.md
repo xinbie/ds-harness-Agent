@@ -259,6 +259,11 @@ export class WebRuntime extends Service {
 不新增第二个错误类；沿用 `WebError`（code 不变）。`fetch` 侧采用同构设计，见
 [web-fetch 多后端融合与动态路由](web-fetch-backends-policy.md)。
 
+实现注意：`searchPolicy` 是**可选服务**，不能用 `this.ctx.searchPolicy` 属性读取——
+scoped fiber（如 tool 执行上下文）没有 inject 它时，cordis 会抛
+`cannot get property "searchPolicy" without inject`。必须走 `ctx.reflect.get('searchPolicy')`
+（返回 undefined 表示未挂载），fetch 侧同理使用 `ctx.reflect.get('fetchPolicy')`。
+
 ### 4.5 新增包：`@coridis/web-search-policy`
 
 ```text

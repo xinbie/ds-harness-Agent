@@ -3,7 +3,8 @@
 ## Prerequisites
 
 - Node.js >= 20.19 with npm >= 10 (bundled with Node.js)
-- Runtime credentials: `DEEPSEEK_API_KEY` for the model and the default DeepSeek Search;
+- Runtime credentials: `DEEPSEEK_API_KEY` for DeepSeek models/search; optional
+  `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` for the other model adapters;
   `TAVILY_API_KEY` is needed when `standard.yml` selects `tavily` or for `--preset tavily`
 
 ## Setup

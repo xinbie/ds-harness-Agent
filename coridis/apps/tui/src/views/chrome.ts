@@ -6,7 +6,7 @@
  * @module @coridis/tui-app/views/chrome
  */
 
-import { drawBanner, drawStatusBar, paint } from '@coridis/tui-components'
+import { COMPOSER_EXTRA_ROWS, drawBanner, drawStatusBar, paint } from '@coridis/tui-components'
 import { rect } from '@coridis/tui-render'
 import type { CellBuffer, Rect } from '@coridis/tui-render'
 import { theme } from '@coridis/tui-theme'
@@ -42,7 +42,8 @@ export function computeChrome(width: number, height: number, composerLines = 1):
   const panelTop = ruleTopY + 1
   const panelBottom = Math.max(panelTop, h - 2)
   const panelHeight = Math.max(0, panelBottom - panelTop)
-  const composerHeight = Math.min(Math.max(1, composerLines), 5, panelHeight)
+  const inputRows = Math.min(Math.max(1, composerLines), 5)
+  const composerHeight = Math.min(inputRows + COMPOSER_EXTRA_ROWS, panelHeight)
   const composer = rect(0, panelTop, w, composerHeight)
   const body = rect(
     0,

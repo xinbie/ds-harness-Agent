@@ -9,6 +9,7 @@ describe('keymap', () => {
     expect(mapKey({ type: 'left' })).toEqual({ type: 'move', delta: -1 })
     expect(mapKey({ type: 'backspace' })).toEqual({ type: 'backspace' })
     expect(mapKey({ type: 'home' })).toEqual({ type: 'home' })
+    expect(mapKey({ type: 'click', x: 12, y: 20 })).toEqual({ type: 'click', x: 12, y: 20 })
   })
 
   it('maps control chords', () => {

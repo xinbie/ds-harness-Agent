@@ -19,6 +19,7 @@ export type Action =
   | { readonly type: 'end' }
   | { readonly type: 'scroll'; readonly delta: number }
   | { readonly type: 'cancel' }
+  | { readonly type: 'click'; readonly x: number; readonly y: number }
   | { readonly type: 'clear' }
   | { readonly type: 'help' }
   | { readonly type: 'quit' }
@@ -27,6 +28,8 @@ export type Action =
 /** Map one parsed key to an intention. */
 export function mapKey(key: Key): Action {
   switch (key.type) {
+    case 'click':
+      return { type: 'click', x: key.x, y: key.y }
     case 'text':
       return { type: 'insert', text: key.text }
     case 'paste':

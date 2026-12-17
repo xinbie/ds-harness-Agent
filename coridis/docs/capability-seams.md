@@ -16,7 +16,7 @@ one concern, but Definition and Provider normally live separately so they can ev
 | Model | `@coridis/llm` (`ctx.llm`) | `@coridis/llm-deepseek` | `@coridis/agent-loop` |
 | Tools | `@coridis/tools` (`ctx.tools`) | tool-contributing plugins | `@coridis/agent-loop` |
 | Filesystem | `@coridis/fs` (`ctx.fs`) | `@coridis/fs-local` | `@coridis/tool-fs` |
-| Web | `@coridis/web` (`ctx.web`) | `@coridis/web-search-deepseek`, `@coridis/web-search-tavily`, `@coridis/web-search-serper`, `@coridis/web-search-multi` (fan-out 组合层), `@coridis/web-search-policy` (路由层), `@coridis/web-fetch-deepseek`, `@coridis/web-fetch-tavily`, `@coridis/web-fetch-http`, `@coridis/web-fetch-multi` (fan-out 组合层), `@coridis/web-fetch-policy` (路由层) | `@coridis/tool-web` |
+| Web | `@coridis/web` (`ctx.web`) | `@coridis/web-search-deepseek`, `@coridis/web-search-tavily`, `@coridis/web-search-serper`, `@coridis/web-search-multi` (fan-out 组合层), `@coridis/web-search-policy` (路由层), `@coridis/web-fetch-deepseek`, `@coridis/web-fetch-tavily`, `@coridis/web-fetch-firecrawl`, `@coridis/web-fetch-http`, `@coridis/web-fetch-multi` (fan-out 组合层), `@coridis/web-fetch-policy` (路由层) | `@coridis/tool-web` |
 | Agent | `@coridis/agent` (`ctx.agents`) | `@coridis/agent-loop` (factory) | CLI / `@coridis/headless` |
 | Session | `@coridis/session` (`ctx.sessions`) | in-memory event store | loop, tools, headless |
 
@@ -36,13 +36,24 @@ for fetch: with `fetchProvider: policy`, `WebRuntime.fetch()` delegates to
 calls one through `web.fetchWith()`. Memory is `fetch-policy.json` next to the
 search policy file.
 
-The tool registry is a Definition plus a contribution mechanism: `@coridis/tool-fs` and
-`@coridis/tool-web` are not "providers" of `ctx.tools`; they contribute definitions to it. The
-providers they use are `ctx.fs` and `ctx.web`.
+The tool registry is a Definition plus a contribution mechanism: `@coridis/tool-fs`,
+`@coridis/tool-web`, `@coridis/tool-ocr`, and `@coridis/tool-vision` are not "providers" of
+`ctx.tools`; they contribute definitions to it. The providers they use are `ctx.fs` and `ctx.web`.
+
+`@coridis/tool-ocr` is the no-key document path: it runs Tesseract and Poppler locally on one
+image or PDF and returns text. It uses neither `ctx.fs` (text-only) nor any model API; see
+[ocr-tool.md](ocr-tool.md).
+
+`@coridis/tool-vision` is the route-A vision tool: it loads one local or remote image, calls a
+vision provider's HTTP API directly, and returns text. It also registers `download_image`, which
+saves an http(s) image under the artifact directory and returns its path; that half needs no API
+key. It deliberately does not use `ctx.fs` (text-only) or extend the LLM message protocol; see
+[vision-tool.md](vision-tool.md) and [image-download-tool.md](image-download-tool.md).
 
 `@coridis/base` mounts only the web seam and the HTTP fetch provider. A preset
-(`presets/<id>.yml`) decides whether to mount a search provider and `tool-web`, so
-`web_search`/`web_fetch` are optional per selected preset rather than global bundle rows.
+(`presets/<id>.yml`) decides whether to mount a search provider, `tool-web`, `tool-ocr`, and
+`tool-vision`, so `web_search`/`web_fetch`/`ocr`/`read_image` are optional per selected preset
+rather than global bundle rows.
 
 ## Selection rules
 

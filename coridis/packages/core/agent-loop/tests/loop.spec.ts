@@ -61,7 +61,67 @@ function chunkText(events: readonly { type: string; data?: unknown }[]): string[
   return events.map(event => event.type)
 }
 
+async function until(predicate: () => boolean, tries = 100): Promise<void> {
+  for (let index = 0; index < tries; index++) {
+    if (predicate()) return
+    await new Promise(resolve => setTimeout(resolve, 1))
+  }
+  throw new Error('condition not reached')
+}
+
 describe('agent loop', () => {
+  it('cancels the running turn without recording an error and stays usable', async () => {
+    const ctx = new Context()
+    let calls = 0
+    const adapter: LlmAdapter = {
+      id: 'fake',
+      models: ['fake-model'],
+      async *stream(request) {
+        calls++
+        if (calls === 1) {
+          await new Promise<void>((_resolve, reject) => {
+            if (request.signal?.aborted === true) {
+              reject(new Error('aborted'))
+              return
+            }
+            request.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+          })
+          return
+        }
+        yield { type: 'text-delta', text: 'recovered' }
+        yield { type: 'finish', reason: 'stop' }
+      },
+    }
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(LlmService)
+    await ctx.plugin(SystemPromptService)
+    await ctx.plugin(ToolsService)
+    await ctx.plugin(AgentRegistry)
+    ctx.llm.registerAdapter(adapter)
+    await ctx.plugin(agentLoop, { model: 'fake-model', maxSteps: 4 })
+
+    const handle = await ctx.agents.create()
+    handle.agent.followup('first')
+    await until(() => handle.agent.status === 'running')
+    handle.agent.cancel?.()
+    await handle.agent.whenIdle()
+
+    const session = ctx.sessions.get(handle.agent.sessionId)
+    const events = session?.events ?? []
+    expect(events.some(event => event.type === 'run/error')).toBe(false)
+    const turnEnd = events.find(event => event.type === 'turn/end')
+    expect(turnEnd?.type === 'turn/end' ? turnEnd.data.status : undefined).toBe('aborted')
+    expect(handle.agent.lastError).toBeUndefined()
+    expect(handle.agent.status).toBe('idle')
+
+    handle.agent.followup('second')
+    await handle.agent.whenIdle()
+    const replies = events.filter(event => event.type === 'assistant/message')
+    const last = replies[replies.length - 1]
+    expect(last?.type === 'assistant/message' ? last.data.text : undefined).toBe('recovered')
+    await handle.dispose()
+  })
+
   it('runs a tool step, records the cycle, and finishes the turn', async () => {
     const { ctx, requests } = await mount((_request, call) => call === 1
       ? [

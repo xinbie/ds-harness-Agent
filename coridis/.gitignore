@@ -10,3 +10,7 @@ coverage/
 .coridis-home/
 .dsh/
 .local/
+.coridis.env
+*.coridis.env
+*.env.local
+*.env.*.local

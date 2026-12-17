@@ -129,6 +129,35 @@ describe('fetch routing engine', () => {
     expect(h.engine.choose('https://example.com/page', ['a', 'b']).providerId).toBe('b')
   })
 
+  it('routes preferred hosts and their subdomains to the chosen provider', () => {
+    const h = harness({ preferred: [{ host: 'bilibili.com', provider: 'firecrawl' }] })
+    expect(h.engine.choose('https://www.bilibili.com/video/BV1', ['a', 'b', 'firecrawl']).providerId)
+      .toBe('firecrawl')
+    expect(h.engine.choose('https://bilibili.com/x', ['a', 'b', 'firecrawl']).providerId)
+      .toBe('firecrawl')
+    expect(h.engine.choose('https://m.douyin.com/share/video/1', ['a', 'b', 'firecrawl']).providerId)
+      .toBe('b')
+  })
+
+  it('does not match lookalike domains or unregistered providers', () => {
+    const h = harness({ preferred: [{ host: 'bilibili.com', provider: 'firecrawl' }] })
+    expect(h.engine.choose('https://evilbilibili.com/x', ['a', 'b', 'firecrawl']).providerId)
+      .toBe('b')
+    expect(h.engine.choose('https://www.bilibili.com/x', ['a', 'b']).providerId)
+      .toBe('b')
+  })
+
+  it('falls back to normal routing while the preferred provider is cooling', () => {
+    const h = harness({ preferred: [{ host: 'bilibili.com', provider: 'firecrawl' }] })
+    h.engine.record('general', 'firecrawl', {
+      kind: 'error',
+      error: new WebError('WEB_RATE_LIMITED', 'slow down'),
+      latencyMs: 10,
+    })
+    expect(h.engine.choose('https://www.bilibili.com/video/BV2', ['a', 'b', 'firecrawl']).providerId)
+      .toBe('b')
+  })
+
   it('rejects a choice when no configured extractor is registered', () => {
     expect(() => harness().engine.choose('https://example.com', ['x']))
       .toThrow(/no configured fetch backend/)

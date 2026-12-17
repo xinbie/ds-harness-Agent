@@ -5,7 +5,7 @@
  * @module @coridis/tui-app/views/empty-session
  */
 
-import { drawComposer } from '@coridis/tui-components'
+import { COMPOSER_EXTRA_ROWS, drawComposer } from '@coridis/tui-components'
 import type { CellBuffer } from '@coridis/tui-render'
 import type { AppState } from '../model/app-state.ts'
 import { drawChrome } from './chrome.ts'
@@ -30,6 +30,7 @@ export function drawEmptySession(
     cursor: state.composer.cursor,
     focused: true,
     unicode: state.unicode,
-    maxLines: layout.composer.height,
+    running: state.running,
+    maxLines: Math.max(1, layout.composer.height - COMPOSER_EXTRA_ROWS),
   })
 }

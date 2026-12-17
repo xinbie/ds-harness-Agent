@@ -16,6 +16,8 @@ export interface Agent {
   followup(message: string): void
   /** Resolve once the driver has no queued work. */
   whenIdle(): Promise<void>
+  /** Abort the current turn; queued work and later turns continue normally. */
+  cancel?(): void
   /** Last fatal turn error, if any. */
   readonly lastError: Error | undefined
 }

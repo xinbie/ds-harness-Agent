@@ -23,6 +23,7 @@ export type Key =
   | { readonly type: 'ctrl'; readonly key: string }
   | { readonly type: 'paste'; readonly text: string }
   | { readonly type: 'scroll'; readonly delta: number }
+  | { readonly type: 'click'; readonly x: number; readonly y: number }
 
 const PASTE_START = '\x1b[200~'
 const PASTE_END = '\x1b[201~'
@@ -88,6 +89,9 @@ export class InputParser {
       if (match[4] === 'M') {
         if (button === WHEEL_UP) keys.push({ type: 'scroll', delta: SCROLL_LINES })
         else if (button === WHEEL_DOWN) keys.push({ type: 'scroll', delta: -SCROLL_LINES })
+        else if (button === 0) {
+          keys.push({ type: 'click', x: Number(match[2]) - 1, y: Number(match[3]) - 1 })
+        }
       }
       return match[0].length
     }
@@ -99,6 +103,9 @@ export class InputParser {
       const button = (input.charCodeAt(3) - 32) & 0b11000011
       if (button === WHEEL_UP) keys.push({ type: 'scroll', delta: SCROLL_LINES })
       else if (button === WHEEL_DOWN) keys.push({ type: 'scroll', delta: -SCROLL_LINES })
+      else if (button === 0) {
+        keys.push({ type: 'click', x: input.charCodeAt(4) - 33, y: input.charCodeAt(5) - 33 })
+      }
       return 6
     }
 

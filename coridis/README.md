@@ -1,40 +1,42 @@
 # coridis
 
-A minimal agent harness assembled from [Cordis](https://github.com/cordiverse/cordis) plugins.
-It depends on the DeepSeek Harness vendored fork, `@deepseek-ai/cordis` 4.0.6-alpha.1, rather
-than the upstream `cordis` package.
-Its package tiering, capability seams, profile/bundle layering, and event vocabulary are modeled on
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ("everything is a plugin").
+一个由 [Cordis](https://github.com/cordiverse/cordis) 插件组装而成的最小 agent harness。
+底层使用 DeepSeek Harness 的 vendored fork `@deepseek-ai/cordis` 4.0.6-alpha.1，而不是上游
+`cordis` 包。包分层、能力接缝（capability seams）、profile/bundle 组合方式和事件词汇均参考
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（“一切皆插件”）。
 
-> **Status: minimal working agent.** The implementation pass is complete: profiles compose and
-> boot, an agent preset decides which optional tools are mounted, the agent loop drives turns
-> and tool calls, and the shipped `headless` profile runs `coridis "<task>"` end to end against
-> DeepSeek, DeepSeek Search, and the local filesystem. The `tui` profile adds an interactive
-> terminal front end (`coridis-tui`).
+> **状态：最小可用 agent。** 实现阶段已完成：profile 可以组合并启动，agent preset 决定挂载
+> 哪些可选工具，agent-loop 驱动轮次与工具调用；`headless` profile 可用
+> `coridis "<task>"` 端到端运行 DeepSeek 模型、DeepSeek Search 与本地文件系统；`tui` profile
+> 额外提供交互式终端界面（`coridis-tui`）。
 
-## Scope
+## 范围
 
-coridis is the smallest useful agent built on the seams in this repository:
+coridis 是建立在本仓库这些接缝之上的最小可用 agent：
 
-- one model provider: DeepSeek (OpenAI-compatible chat completions)
-- three model-facing tools in the `standard` preset: `web_search`, `web_fetch`, `read`
-- two profiles: `headless` (one-shot CLI) and `tui` (interactive terminal)
-- three presets: `standard` (selectable DeepSeek/Tavily search, DeepSeek/http fetch),
-  `minimal` (no web tools), `tavily` (Tavily-only)
-- two commands: `coridis "<task>"` and `coridis-tui`
+- 一个模型 Provider：DeepSeek（OpenAI 兼容 chat completions）
+- `standard` preset 提供六个模型侧工具：`web_search`、`web_fetch`、`read`、`ocr`、`read_image`、`download_image`
+- 两个 profile：`headless`（一次性 CLI）与 `tui`（交互式终端）
+- 三个 preset：`standard`（可选 DeepSeek/Tavily/Serper 搜索、DeepSeek/Tavily/http 抓取）、
+  `minimal`（无 web 工具）、`tavily`（仅 Tavily）
+- 两个命令：`coridis "<task>"` 与 `coridis-tui`
 
-## Architecture
+## 架构
 
-A running coridis is a Cordis plugin tree, not a privileged core. Plugins contribute services
-(`ctx.llm`, `ctx.tools`, `ctx.fs`, `ctx.web`, `ctx.agents`, ...), typed events, and reversible
-effects to a shared context. A **profile** is an ordered list of **bundles**; a bundle is a
-`cordis.patch.yml` layer that inserts plugin rows. A **preset** is a `presets/<id>.yml` list of
-optional plugin rows applied after the bundles and before user patch files. Every row stays
-replaceable by a later layer or by the user's own patch.
+运行中的 coridis 是一棵 Cordis 插件树，不存在特权核心。插件向共享 Context 贡献服务
+（`ctx.llm`、`ctx.tools`、`ctx.fs`、`ctx.web`、`ctx.agents` 等）、类型化事件和可逆 effect。
+**profile** 是一个有序的 **bundle** 列表；bundle 是插入插件行的 `cordis.patch.yml` 层。
+**preset** 是 `presets/<id>.yml`，在 bundle 之后、用户 patch 之前应用的一组可选插件行。
+每一行都可以被后续层或用户自己的 patch 替换。
 
-Model-facing capabilities are **seams**: a Service Definition owns the interface and `ctx.<key>`,
-one or more Service Providers implement it, and consumers (usually tools) use it. Swapping a
-provider changes the whole product without touching the agent loop.
+**插件注册表只有 preset**：`apps/cli` 与 `apps/tui` 不 import、也不在 `package.json` 里声明
+任何可选插件（web-search/*、web-fetch/*、tool-web 等）。它们只负责启动 profile，插件行由
+`presets/standard.yml` 按包名解析。新增插件只需要“新增 workspace 包 + 在 preset 里加一行”，
+不需要改 app 代码或 app 依赖；外部 npm 插件装在仓库根即可被解析。
+
+模型侧能力是**接缝（seam）**：Service Definition 拥有接口和 `ctx.<key>`，一个或多个
+Service Provider 实现它，Consumer（通常是工具）使用它。替换 Provider 即可更换整个产品能力，
+无需改 agent-loop。
 
 ```text
 apps/cli ──> app-boot ──> profile: base ──> headless
@@ -52,29 +54,32 @@ apps/cli ──> app-boot ──> profile: base ──> headless
                          ├─ web-search-deepseek ── web
                          ├─ web-search-tavily  ── web
                          ├─ web-search-serper  ── web
-                         ├─ web-search-multi   ── web (fans out to the three above)
-                         ├─ web-search-policy  ── web (picks one backend per query)
+                         ├─ web-search-multi   ── web（三后端并发扇出）
+                         ├─ web-search-policy  ── web（按查询类别选择单一后端）
                          ├─ web-fetch-deepseek ── web
                          ├─ web-fetch-tavily  ── web
-                         ├─ web-fetch-multi   ── web (parallel extract, best result wins)
-                         ├─ web-fetch-policy  ── web (picks one extractor per URL class)
+                         ├─ web-fetch-multi   ── web（并行提取，取最优结果）
+                         ├─ web-fetch-policy  ── web（按 URL 类别选择单一提取器）
                          ├─ tool-web           ── web / tools
+                         ├─ tool-ocr           ── tools（本地 OCR）
+                         ├─ tool-vision        ── tools（read_image / download_image）
                          ├─ update web.searchProvider = policy | multi | deepseek | tavily | serper
                          └─ update web.fetchProvider  = policy | multi | deepseek | http | tavily
 
 apps/tui ──> app-boot ──> profile: base ──> tui (ctx.tuiRun) ──> terminal loop
 ```
 
-Read [docs/architecture.md](docs/architecture.md) before changing packages.
+修改 `packages/` 前请先读 [docs/architecture.md](docs/architecture.md)。
 
-## Repository layout
+## 仓库结构
 
 ```text
 coridis/
-├── apps/cli/                     # @coridis/cli — the `coridis` bin
-├── apps/tui/                     # @coridis/tui-app — the `coridis-tui` bin
+├── apps/cli/                     # @coridis/cli — `coridis` 可执行文件
+├── apps/tui/                     # @coridis/tui-app — `coridis-tui` 可执行文件
+├── apps/bench/                   # @coridis/bench — harness-bench 跑分适配（hb-agent）
 ├── packages/
-│   ├── core/                     # loop, session, prompt, tools, agent, scope
+│   ├── core/                     # 循环、会话、提示词、工具、agent、scope
 │   │   ├── scope/                # @coridis/scope
 │   │   ├── session/              # @coridis/session
 │   │   ├── system-prompt/        # @coridis/system-prompt
@@ -83,72 +88,76 @@ coridis/
 │   │   └── agent-loop/           # @coridis/agent-loop
 │   ├── llm/                      # @coridis/llm, @coridis/llm-deepseek
 │   ├── fs/                       # @coridis/fs, @coridis/fs-local, @coridis/tool-fs
-│   ├── web/                      # @coridis/web, providers, @coridis/tool-web
+│   ├── web/                      # @coridis/web、各 Provider、tool-web、tool-ocr、tool-vision
 │   ├── boot/app-boot/            # @coridis/app-boot
 │   ├── tui/                      # @coridis/tui-theme, -render, -components
 │   └── bundle/                   # @coridis/base, @coridis/headless, @coridis/tui
-├── profiles/headless/profile.yml # ordered bundle list for the shipped profile
-├── profiles/tui/profile.yml      # interactive terminal profile
-├── presets/                      # per-agent optional tool compositions
-├── docs/                         # architecture, seams, lifecycle, cookbook, tui-style
-├── tsconfig.base.json            # compiler options + workspace paths
-├── tsconfig.host.json            # one aggregate program with project references
-├── tsdown.config.ts              # workspace bundle build
+├── profiles/headless/profile.yml # 已发布 profile 的 bundle 顺序
+├── profiles/tui/profile.yml      # 交互式终端 profile
+├── presets/                      # 每个 agent 的可选工具组合
+├── docs/                         # 架构、接缝、生命周期、cookbook、tui-style
+├── tsconfig.base.json            # 编译选项 + workspace 路径
+├── tsconfig.host.json            # 引用全部 package 的聚合工程
+├── tsdown.config.ts              # workspace 打包构建
 └── vitest.config.ts
 ```
 
-## Packages
+## 包一览
 
-| Package | Role | Owns / injects |
+| 包 | 角色 | 拥有 / 注入 |
 |---|---|---|
-| `@coridis/scope` | library | scope keys, scoped dispatch |
+| `@coridis/scope` | 库 | scope key、按 scope 分发 |
 | `@coridis/session` | Service Definition | `ctx.sessions` |
 | `@coridis/system-prompt` | Service Definition | `ctx.systemPrompt` |
 | `@coridis/tools` | Service Definition | `ctx.tools` |
 | `@coridis/agent` | Service Definition | `ctx.agents` |
-| `@coridis/agent-loop` | driver / AgentFactory | injects the core services |
+| `@coridis/agent-loop` | driver / AgentFactory | 注入核心服务 |
 | `@coridis/llm` | Service Definition | `ctx.llm` |
-| `@coridis/llm-deepseek` | Service Provider | registers on `ctx.llm` |
+| `@coridis/llm-deepseek` | Service Provider | 注册到 `ctx.llm`（OpenAI 兼容） |
+| `@coridis/llm-openai` | Service Provider | 注册到 `ctx.llm`（OpenAI Chat Completions） |
+| `@coridis/llm-anthropic` | Service Provider | 注册到 `ctx.llm`（Anthropic Messages） |
+| `@coridis/llm-gemini` | Service Provider | 注册到 `ctx.llm`（Gemini generateContent） |
 | `@coridis/fs` | Service Definition | `ctx.fs` |
-| `@coridis/fs-local` | Service Provider | registers on `ctx.fs` |
-| `@coridis/tool-fs` | Consumer | registers `read` on `ctx.tools` |
+| `@coridis/fs-local` | Service Provider | 注册到 `ctx.fs` |
+| `@coridis/tool-fs` | Consumer | 在 `ctx.tools` 注册 `read` |
 | `@coridis/web` | Service Definition | `ctx.web` |
-| `@coridis/web-search-deepseek` | Service Provider | registers on `ctx.web` (default, via preset) |
-| `@coridis/web-search-tavily` | Service Provider | registers on `ctx.web` |
-| `@coridis/web-search-serper` | Service Provider | registers on `ctx.web` |
-| `@coridis/web-search-multi` | Service Provider (fan-out) | merges several backends via `ctx.web.searchWith` |
-| `@coridis/web-search-policy` | Service Provider (routing) | chooses a backend per query class; memory in `.dsh/` |
-| `@coridis/web-fetch-http` | Service Provider | registers on `ctx.web` (always mounted) |
-| `@coridis/web-fetch-deepseek` | Service Provider | registers on `ctx.web` (default, via preset) |
-| `@coridis/web-fetch-tavily` | Service Provider | registers on `ctx.web` |
-| `@coridis/web-fetch-multi` | Service Provider (fan-out) | parallel extract, keeps the richest result |
-| `@coridis/web-fetch-policy` | Service Provider (routing) | picks an extractor per URL class; memory in `.dsh/` |
-| `@coridis/tool-web` | Consumer | registers `web_search`, `web_fetch` |
-| `@coridis/app-boot` | boot | profile/bundle/preset composition |
-| `@coridis/base` | bundle | first patch layer |
-| `@coridis/headless` | bundle + runner | one-shot task mode |
-| `@coridis/cli` | app | `coridis` executable |
-| `@coridis/tui-theme` | library | color tokens, ANSI encoding |
-| `@coridis/tui-render` | library | cell buffer, layout, input, frame diff |
-| `@coridis/tui-components` | library | banner, prompt, transcript, footer |
-| `@coridis/tui` | bundle + runner | interactive mode, `ctx.tuiRun` |
-| `@coridis/tui-app` | app | `coridis-tui` executable |
+| `@coridis/web-search-deepseek` | Service Provider | 注册到 `ctx.web`（preset 默认） |
+| `@coridis/web-search-tavily` | Service Provider | 注册到 `ctx.web` |
+| `@coridis/web-search-serper` | Service Provider | 注册到 `ctx.web` |
+| `@coridis/web-search-multi` | Service Provider（扇出） | 通过 `ctx.web.searchWith` 合并多个后端 |
+| `@coridis/web-search-policy` | Service Provider（路由） | 按查询类别选择后端；记忆存于 `.dsh/` |
+| `@coridis/web-fetch-http` | Service Provider | 注册到 `ctx.web`（base 常驻） |
+| `@coridis/web-fetch-deepseek` | Service Provider | 注册到 `ctx.web`（preset 默认） |
+| `@coridis/web-fetch-tavily` | Service Provider | 注册到 `ctx.web` |
+| `@coridis/web-fetch-firecrawl` | Service Provider | 注册到 `ctx.web`（Firecrawl scrape） |
+| `@coridis/web-fetch-multi` | Service Provider（扇出） | 并行提取，保留信息量最大的结果 |
+| `@coridis/web-fetch-policy` | Service Provider（路由） | 按 URL 类别选择提取器；记忆存于 `.dsh/` |
+| `@coridis/tool-web` | Consumer | 注册 `web_search`、`web_fetch` |
+| `@coridis/tool-ocr` | Consumer | 注册 `ocr`（本地 Tesseract，无需 key） |
+| `@coridis/tool-vision` | Consumer | 注册 `read_image` 和 `download_image`（下载不需要 key） |
+| `@coridis/app-boot` | boot | profile/bundle/preset 组合 |
+| `@coridis/base` | bundle | 第一层 patch |
+| `@coridis/headless` | bundle + runner | 一次性任务模式 |
+| `@coridis/cli` | app | `coridis` 可执行文件 |
+| `@coridis/tui-theme` | 库 | 颜色 token、ANSI 编码 |
+| `@coridis/tui-render` | 库 | cell buffer、布局、输入、帧差分 |
+| `@coridis/tui-components` | 库 | banner、prompt、transcript、footer |
+| `@coridis/tui` | bundle + runner | 交互模式、`ctx.tuiRun` |
+| `@coridis/tui-app` | app | `coridis-tui` 可执行文件 |
+| `@coridis/bench` | app | harness-bench Runner 适配，入口 `hb-agent`；见 [harness-bench.md](docs/harness-bench.md) |
 
-## Design rules
+## 设计规则
 
-1. **Everything is a plugin.** No package owns a privileged core; behavior is added by mounting.
-2. **Registrations are effects.** Every `register`/`section`/`on` returns a disposer or is scoped to
-   its plugin fiber, so unload unwinds cleanly.
-3. **Depend on services, not packages.** Declare `inject = ['tools', 'web']`; import types, not
-   concrete providers.
-4. **Model-visible means logged.** Any input the model sees must be reconstructable from the
-   Session log.
-5. **Seams have three roles.** Changing a capability means designing Definition, Provider, and
-   Consumer together.
-6. **One package, one concern.** Provider packages never import each other; consumers never import
-   a provider.
+1. **一切皆插件。** 没有包拥有特权核心；行为通过挂载添加。
+2. **注册即 effect。** 每个 `register`/`section`/`on` 都返回 disposer 或绑定到所属插件 fiber，
+   卸载时干净回收。
+3. **依赖服务，而非包。** 声明 `inject = ['tools', 'web']`；只 import 类型，不 import 具体
+   Provider。
+4. **模型可见即必须落日志。** 模型看到的任何输入都必须能从 Session 日志重建。
+5. **接缝有三个角色。** 修改能力意味着同时设计 Definition、Provider 和 Consumer。
+6. **一个包只做一件事。** Provider 包之间不互相 import；Consumer 不 import Provider。
 
-## Development
+## 开发
 
 ```sh
 npm install
@@ -156,67 +165,84 @@ npm run typecheck
 npm test
 npm run build
 
-export DEEPSEEK_API_KEY=...      # model + default DeepSeek Search
-export TAVILY_API_KEY=...        # needed when standard selects tavily or --preset tavily
-npm run coridis -- "Find the Cordis plugin docs and summarize the lifecycle"
+export DEEPSEEK_API_KEY=...      # 模型 + 默认 DeepSeek Search
+export TAVILY_API_KEY=...        # standard 选择 tavily 或 --preset tavily 时需要
+export OPENAI_API_KEY=...        # 可选：llm-openai
+export ANTHROPIC_API_KEY=...     # 可选：llm-anthropic
+export GEMINI_API_KEY=...        # 可选：llm-gemini
+npm run coridis -- "查找 Cordis 插件文档并总结生命周期"
 ```
 
-Requires Node.js >= 20.19 and npm >= 10 (both bundled together). The repository is an npm
-workspace: internal dependencies use `"*"`, which npm resolves to the sibling package.
-`npm run coridis` runs the compiled CLI, so build once first (or use `npm run dev`, which builds
-before running).
+需要 Node.js >= 20.19 与 npm >= 10（随 Node 一起提供）。本仓库是 npm workspace：内部依赖
+写成 `"*"`，由 npm 解析到同级包。`npm run coridis` 运行编译后的 CLI，所以先 build 一次
+（或使用 `npm run dev`，它会先构建再运行）。
 
-Useful invocations:
+常用命令：
 
 ```sh
-npm run coridis -- --help                              # usage and environment variables
-npm run coridis -- --json "..."                        # newline-delimited Session events
-npm run coridis -- --preset minimal "..."              # read only, no web tools
-npm run coridis -- --preset tavily "..."               # Tavily-only preset
-npm run coridis -- --patch ./local.patch.yml "..."     # apply a patch after the preset
-npm run coridis -- --profile headless "..."            # select a profile from profiles/
-./dsh                                                  # local toolchain + build + TUI (standard preset)
-./dsh --preset minimal                                 # TUI without web tools
+npm run coridis -- --help                              # 用法与环境变量
+npm run coridis -- --json "..."                        # 逐行输出 Session 事件
+npm run coridis -- --preset minimal "..."              # 仅 read，无 web 工具
+npm run coridis -- --preset tavily "..."               # 仅 Tavily preset
+npm run coridis -- --patch ./local.patch.yml "..."     # 在 preset 之后追加 patch
+npm run coridis -- --profile headless "..."            # 选择 profiles/ 下的 profile
+./dsh                                                  # 本地工具链 + 构建 + TUI（standard preset）
+./dsh --preset minimal                                 # 不带 web 工具的 TUI
 ```
 
-`./dsh` also exports `CORIDIS_DATA_DIR=<repo>/.dsh` for the routing memory
-(`search-policy.json` and `fetch-policy.json`, gitignored, copy them with the project to keep
-routing stats).
+**模型厂商**：`@coridis/base` 只挂载 DeepSeek adapter（`deepseek-chat`）；`standard` preset
+额外挂载 OpenAI / Anthropic / Gemini 三个 adapter，分别注册 `gpt-4o`、
+`claude-sonnet-5-5`、`gemini-2.5-pro`。用 `--model` 选择：
 
-The CLI reads `DEEPSEEK_API_KEY` for the model and the DeepSeek web backends. `standard`
-mounts three search providers plus the fan-out and routing layers, and three fetch providers
-plus their fan-out and routing layers, then selects one per capability through `updates.web.config.searchProvider` / `fetchProvider` in
-[`presets/standard.yml`](presets/standard.yml); edit those values to switch backends without
-changing the command. `--preset tavily` is a Tavily-only alternative, and `--preset minimal`
-mounts no web tools. Relative `read` paths resolve against the directory where the CLI runs.
-`CORIDIS_PROFILE_DIR` and `CORIDIS_PRESET_DIR` override their directories.
+```sh
+./dsh --model gpt-4o
+./dsh --model claude-sonnet-5-5
+./dsh --model gemini-2.5-pro
+```
 
-## Tests
+模型 id 必须在某个 adapter 的 `models` 列表里；要给同一厂商开放更多模型，在
+[`presets/standard.yml`](presets/standard.yml) 对应行加 `models: [id1, id2]` 即可。
+`minimal` / `tavily` preset 不挂载这三家 adapter，只用 DeepSeek 模型。
+模型 key 同样放 `~/.coridis.env`（`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`）。
 
-`npm test` runs Vitest against package sources (no build required). The suite covers scope
-visibility, Session derivation, prompt assembly, the tool pipeline, adapter selection and wire
-mapping, the full agent turn/tool cycle, filesystem confinement, web provider behavior, profile
-and preset composition, CLI argument parsing, and a minimal LLM request plus `web_search` Agent
-turn (`tests/cordis.spec.ts`).
+`./dsh` 还会导出 `CORIDIS_DATA_DIR=<repo>/.dsh`，用于路由记忆
+（`search-policy.json` 与 `fetch-policy.json`，已 gitignore；随项目目录复制即可保留统计）。
 
-## Documents
+CLI 从 `DEEPSEEK_API_KEY` 读取模型与 DeepSeek web 后端的 key。`standard` 挂载三个搜索
+Provider 及其扇出/路由层、三个抓取 Provider 及其扇出/路由层，然后通过
+[`presets/standard.yml`](presets/standard.yml) 的 `updates.web.config.searchProvider` /
+`fetchProvider` 为每种能力选择一个后端；改这两个值即可切换后端，无需改命令。
+`--preset tavily` 是仅 Tavily 的替代方案，`--preset minimal` 不挂载任何 web 工具。
+`read` 的相对路径以 CLI 运行目录为基准。`CORIDIS_PROFILE_DIR` 与 `CORIDIS_PRESET_DIR`
+可覆盖对应目录。
 
-- [Product requirements (Chinese)](docs/product-requirements.md)
-- [Architecture](docs/architecture.md)
-- [Cordis primer](docs/cordis-primer.md)
-- [Capability seams](docs/capability-seams.md)
-- [Agent lifecycle](docs/agent-lifecycle.md)
-- [Glossary](docs/glossary.md)
-- [Module graph](docs/module-graph.md)
-- [Development guide](docs/development.md)
-- [Adding a package](docs/cookbook/adding-a-package.md)
-- [Adding a tool](docs/cookbook/adding-a-tool.md)
-- [High-concurrency continuous crawler tutorial (Chinese)](docs/cookbook/continuous-crawler.md)
-- [web-search design: DeepSeek Search and multiple providers (Chinese)](docs/web-search-design.md)
-- [web-search multi-backend and dynamic priority design (Chinese)](docs/web-search-backends-policy.md)
-- [web-fetch multi-backend and dynamic routing design (Chinese)](docs/web-fetch-backends-policy.md)
-- [Agent guide](AGENTS.md)
+## 测试
 
-## License
+`npm test` 用 Vitest 直接跑 package 源码（无需先构建）。覆盖范围：scope 可见性、Session
+派生、prompt 组装、工具管线、adapter 选择与 wire 映射、完整 agent 轮次/工具循环、文件系统
+边界、web Provider 行为、profile 与 preset 组合、CLI 参数解析，以及一个最小的 LLM 请求 +
+`web_search` Agent 轮次（`tests/cordis.spec.ts`）。
 
-MIT. See [LICENSE](LICENSE).
+## 文档
+
+- [产品需求（中文）](docs/product-requirements.md)
+- [架构](docs/architecture.md)
+- [Cordis 入门](docs/cordis-primer.md)
+- [能力接缝](docs/capability-seams.md)
+- [Agent 生命周期](docs/agent-lifecycle.md)
+- [术语表](docs/glossary.md)
+- [模块图](docs/module-graph.md)
+- [开发指南](docs/development.md)
+- [新增 package](docs/cookbook/adding-a-package.md)
+- [新增工具](docs/cookbook/adding-a-tool.md)
+- [高并发连续爬虫教程（中文）](docs/cookbook/continuous-crawler.md)
+- [web-search 设计：DeepSeek Search 与多 Provider（中文）](docs/web-search-design.md)
+- [web-search 多后端与动态优先级设计（中文）](docs/web-search-backends-policy.md)
+- [web-fetch 多后端与动态路由设计（中文）](docs/web-fetch-backends-policy.md)
+- [Firecrawl 接入设计（web-fetch，中文）](docs/web-fetch-firecrawl.md) —— standard preset 自动把
+  B 站/抖音域名路由到 firecrawl，其余页面仍走原动态路由
+- [Agent 工作指南](AGENTS.md)
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。

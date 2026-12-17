@@ -54,6 +54,7 @@ graph TD
   fetch[web/web-fetch-http] --> web
   fetchdeepseek[web/web-fetch-deepseek] --> web
   fetchtavily[web/web-fetch-tavily] --> web
+  fetchfirecrawl[web/web-fetch-firecrawl] --> web
   fetchmulti[web/web-fetch-multi] --> web
   fetchpolicy[web/web-fetch-policy] --> web
 

@@ -31,6 +31,15 @@
       "path": "./packages/llm/llm-deepseek"
     },
     {
+      "path": "./packages/llm/llm-openai"
+    },
+    {
+      "path": "./packages/llm/llm-anthropic"
+    },
+    {
+      "path": "./packages/llm/llm-gemini"
+    },
+    {
       "path": "./packages/fs/fs"
     },
     {
@@ -67,6 +76,9 @@
       "path": "./packages/web/web-fetch-tavily"
     },
     {
+      "path": "./packages/web/web-fetch-firecrawl"
+    },
+    {
       "path": "./packages/web/web-fetch-multi"
     },
     {
@@ -74,6 +86,12 @@
     },
     {
       "path": "./packages/web/tool-web"
+    },
+    {
+      "path": "./packages/web/tool-ocr"
+    },
+    {
+      "path": "./packages/web/tool-vision"
     },
     {
       "path": "./packages/boot/app-boot"
@@ -98,6 +116,9 @@
     },
     {
       "path": "./apps/cli"
+    },
+    {
+      "path": "./apps/bench"
     },
     {
       "path": "./apps/tui"

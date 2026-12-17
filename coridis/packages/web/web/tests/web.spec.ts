@@ -197,6 +197,52 @@ describe('WebRuntime', () => {
     })
   })
 
+  it('reads the optional policy services from a scoped caller without inject', async () => {
+    const ctx = new Context()
+    await ctx.plugin(WebRuntime, { searchProvider: 'policy', fetchProvider: 'policy' })
+
+    await ctx.plugin({
+      name: 'fake-policies',
+      inject: ['web'],
+      apply(scoped: Context) {
+        scoped.provide('searchPolicy', {
+          async search() {
+            return { sources: [{ title: 'Scoped search', url: 'https://example.com/s' }] }
+          },
+          snapshot: () => ({}),
+        })
+        scoped.provide('fetchPolicy', {
+          async fetch(request: { readonly url: string }) {
+            return { url: request.url, text: 'Scoped fetch' }
+          },
+          snapshot: () => ({}),
+        })
+      },
+    })
+
+    let searchResult: unknown
+    let fetchResult: unknown
+    let failure: unknown
+    await ctx.plugin({
+      name: 'scoped-caller',
+      inject: ['web'],
+      async apply(scoped: Context) {
+        try {
+          searchResult = await scoped.web.search({ query: 'q' })
+          fetchResult = await scoped.web.fetch({ url: 'https://example.com' })
+        } catch (error) {
+          failure = error
+        }
+      },
+    })
+
+    expect(failure).toBeUndefined()
+    expect(searchResult).toEqual({
+      sources: [{ title: 'Scoped search', url: 'https://example.com/s' }],
+    })
+    expect(fetchResult).toEqual({ url: 'https://example.com', text: 'Scoped fetch' })
+  })
+
   it('unregisters providers through their disposers', async () => {
     const web = await mount()
     const dispose = web.registerSearchProvider(searchProvider)

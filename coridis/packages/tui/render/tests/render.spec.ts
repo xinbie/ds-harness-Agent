@@ -124,6 +124,9 @@ describe('input parser', () => {
     expect(parser.feed('\x1b[<65;10;5M')).toEqual([{ type: 'scroll', delta: -3 }])
     expect(parser.feed('\x1b[<68;10;5M')).toEqual([{ type: 'scroll', delta: 3 }])
     expect(parser.feed('\x1b[M\x60!!')).toEqual([{ type: 'scroll', delta: 3 }])
+    expect(parser.feed('\x1b[<0;10;5M')).toEqual([{ type: 'click', x: 9, y: 4 }])
+    expect(parser.feed('\x1b[M *%')).toEqual([{ type: 'click', x: 9, y: 4 }])
+    expect(parser.feed('\x1b[<0;10;5m')).toEqual([])
     expect(parser.feed('\x1b[M\x61!!')).toEqual([{ type: 'scroll', delta: -3 }])
   })
 

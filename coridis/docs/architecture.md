@@ -22,7 +22,9 @@ A running coridis is a plugin tree composed at boot from ordered layers.
 - A **bundle** is a distribution format for Cordis config rows and the code they mount. A bundle
   declares its patch in `package.json` under `coridis.bundle.patch`.
 - A **preset** is `presets/<id>.yml`, a `plugins` list for optional capabilities. The apps select
-  one with `--preset`; it applies after bundles and before user patches.
+  one with `--preset`; it applies after bundles and before user patches. The preset YAML is the
+  only plugin registry: apps never import optional plugins or declare them as dependencies, so
+  extending the plugin set touches a package and the preset, never an app.
 - Layers apply to an empty entry list: the profile's ordered bundles, the selected preset, the
   user's patch files, then in-memory startup layers. A patch targets a row by id and replaces its
   whole `config`, or inserts new rows.
@@ -30,9 +32,9 @@ A running coridis is a plugin tree composed at boot from ordered layers.
 `@coridis/base` is the shared first layer: session, model seam and DeepSeek provider, prompt,
 tools, filesystem seam and local provider, file tool, web seam and HTTP fetch provider, agent
 registry, and loop. `@coridis/headless` adds the one-shot startup provider and runner. The
-`standard` preset adds `web-search-deepseek`, `web-search-tavily`, and `tool-web`, then selects a
-search provider through its `web` update row; `minimal` adds no web tools, and `tavily` is a
-Tavily-only preset.
+`standard` preset adds the search/fetch providers, `tool-web`, `tool-ocr` (local OCR),
+and `tool-vision` (route-A vision), then selects a search provider through its `web`
+update row; `minimal` adds no web tools, and `tavily` is a Tavily-only preset.
 
 ## Core packages
 

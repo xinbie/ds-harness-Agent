@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { CellBuffer, rect } from '@coridis/tui-render'
+import { theme } from '@coridis/tui-theme'
 import { drawApproval } from '../src/approval.ts'
 import { drawBanner } from '../src/banner.ts'
 import { drawChip } from '../src/chips.ts'
-import { composerLineCount, drawComposer, layoutPrompt } from '../src/composer.ts'
+import { composerLineCount, drawComposer, layoutPrompt, stopButtonRect } from '../src/composer.ts'
 import { drawDiff } from '../src/diff.ts'
 import { drawHero } from '../src/hero.ts'
 import { icon } from '../src/icons.ts'
@@ -129,6 +130,26 @@ describe('composer', () => {
     expect(buffer.toLines().join('\n')).toContain('> █ype here')
   })
 
+  it('draws the rounded frame, state hint, and Stop button', () => {
+    const buffer = screen(40, 4)
+    drawComposer(buffer, rect(0, 0, 40, 4), { value: 'hello' })
+    const text = buffer.toLines().join('\n')
+    expect(text).toContain('╭')
+    expect(text).toContain('╰')
+    expect(text).toContain('> hello')
+    expect(text).toContain('Enter send · Ctrl+C stop')
+    expect(text).toContain('[ Stop ]')
+  })
+
+  it('enables the Stop button while a turn is running', () => {
+    const buffer = screen(40, 4)
+    drawComposer(buffer, rect(0, 0, 40, 4), { value: 'hello', running: true })
+    const text = buffer.toLines().join('\n')
+    expect(text).toContain('Working…')
+    const button = stopButtonRect(rect(0, 0, 40, 4))
+    expect(buffer.get(button.x, button.y).bg).toEqual(theme.markDim.rgb)
+  })
+
   it('wraps by display width and keeps a caret at a full line visible', () => {
     expect(layoutPrompt('abcdef', 6, 4).lines.map(line => line.text)).toEqual(['abcd', 'ef'])
     expect(layoutPrompt('abcdef', 6, 4).cursorLine).toBe(1)
@@ -165,6 +186,50 @@ describe('transcript', () => {
     expect(text).toContain('▸ web_fetch → Example page')
     expect(text).toContain('✗ network unavailable')
     expect(text).toContain('◐ Working…')
+  })
+
+  it('renders assistant Markdown with heading, bold, code, and list styles', () => {
+    const buffer = screen(60, 10)
+    drawTranscript(buffer, rect(0, 0, 60, 10), [
+      { role: 'assistant', text: '# Title\n\n**BOLD** `CODE`\n\n- item' },
+    ])
+    const text = buffer.toLines().join('\n')
+    expect(text).toContain('Title')
+    expect(text).toContain('BOLD')
+    expect(text).toContain('CODE')
+    expect(text).toContain('- item')
+    expect(text).not.toContain('#')
+
+    const cells: ReturnType<typeof buffer.get>[] = []
+    for (let y = 0; y < 10; y++) {
+      for (let x = 0; x < 60; x++) cells.push(buffer.get(x, y))
+    }
+    expect(cells.some(cell =>
+      cell.char === 'B' && cell.bold === true && cell.fg?.b === theme.mark.rgb.b,
+    )).toBe(true)
+    expect(cells.find(cell => cell.char === 'C')?.bg).toEqual(theme.bgCard.rgb)
+  })
+
+  it('colors links and bare URLs blue in assistant and tool rows', () => {
+    const buffer = screen(60, 8)
+    drawTranscript(buffer, rect(0, 0, 60, 8), [
+      { role: 'assistant', text: 'see https://example.com/a' },
+      {
+        role: 'tool',
+        name: 'web_fetch',
+        text: 'https://cordis.example/docs',
+        toolState: 'result',
+      },
+    ])
+    const cells: ReturnType<typeof buffer.get>[] = []
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 60; x++) cells.push(buffer.get(x, y))
+    }
+    const urlCells = cells.filter(cell =>
+      cell.fg !== undefined && cell.fg.r === theme.mark.rgb.r && cell.fg.g === theme.mark.rgb.g,
+    )
+    // Both the assistant autolink and the tool-result URL use the blue token.
+    expect(urlCells.length).toBeGreaterThan('https://example.com/a'.length)
   })
 
   it('scrolls the transcript window up from the live bottom', () => {

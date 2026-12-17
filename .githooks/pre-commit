@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Block commits that would leak API keys or local env files.
+set -euo pipefail
+
+blocked=0
+while IFS= read -r file; do
+  case "$file" in
+    *.env.example|*.env.sample) continue ;;
+    *.env|*.env.*|*.coridis.env|.coridis.env|*.env.local|*.env.*.local)
+      echo "pre-commit: refusing to commit env file: $file" >&2
+      blocked=1
+      ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR)
+
+# Scan added lines for common API key shapes.
+pattern='sk-[A-Za-z0-9_-]{16,}|tvly-[A-Za-z0-9_-]{10,}|(DEEPSEEK_API_KEY|TAVILY_API_KEY|SERPER_API_KEY)[[:space:]]*=[[:space:]]*["'\'']?[A-Za-z0-9_-]{12,}'
+if git diff --cached --unified=0 | grep -Eq "^\+.*($pattern)"; then
+  echo "pre-commit: refusing to commit a value that looks like an API key" >&2
+  echo "pre-commit: put keys in ~/agent-software/.coridis.env instead" >&2
+  blocked=1
+fi
+
+exit "$blocked"

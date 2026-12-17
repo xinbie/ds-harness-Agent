@@ -10,3 +10,11 @@ coverage/
 !.env.example
 .coridis-home/
 .local/
+.coridis.env
+*.coridis.env
+*.env.local
+*.env.*.local
+# harness-bench Runner binary (downloaded, not built from source)
+coridis/harness bench/
+.coridis.envY
+backups/
